@@ -107,13 +107,13 @@ fun AiroCard(
         modifier = modifier
             .clip(MaterialTheme.shapes.large)
             .then(
-                if (onClick != null || onLongClick != null) {
-                    Modifier.combinedClickable(
+                when {
+                    onLongClick != null -> Modifier.combinedClickable(
                         onClick = { onClick?.invoke() },
                         onLongClick = onLongClick,
                     )
-                } else {
-                    Modifier
+                    onClick != null -> Modifier.clickable(onClick = onClick)
+                    else -> Modifier
                 },
             ),
         shape = MaterialTheme.shapes.large,

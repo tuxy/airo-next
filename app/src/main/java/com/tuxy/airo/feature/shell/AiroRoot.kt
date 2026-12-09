@@ -346,6 +346,7 @@ private fun FlightsTab(
         }
     }
     val canNavigateBack = navigator.canNavigateBack()
+    BackHandler(enabled = boardRoute != null) { boardRoute = null }
     var lastDetailId by rememberSaveable { mutableStateOf<Long?>(null) }
     BackHandler(canNavigateBack) {
         scope.launch { navigator.navigateBack() }

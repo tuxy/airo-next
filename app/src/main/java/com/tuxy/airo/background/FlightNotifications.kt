@@ -89,14 +89,13 @@ object FlightNotifications {
             if (phase == FlightPhase.EnRoute || phase == FlightPhase.Landing ||
                 phase == FlightPhase.Departed
             ) {
-                postLive(context, manager, flight, now)
+                postLive(context, flight, now)
             }
         }
     }
 
     private fun postLive(
         context: Context,
-        manager: NotificationManager,
         flight: Flight,
         now: Instant,
     ) {
@@ -136,7 +135,7 @@ object FlightNotifications {
             .build()
         // FLAG_PROMOTED_ONGOING is the public marker for Android 16 Live Updates.
         notification.flags = notification.flags or Notification.FLAG_PROMOTED_ONGOING
-        manager.notify(LIVE_BASE + flight.id.toInt(), notification)
+        post(context, LIVE_BASE + flight.id.toInt(), notification)
     }
 
     fun notifyReminder(context: Context, flightId: Long, title: String, body: String) {
