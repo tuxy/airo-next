@@ -1,6 +1,5 @@
 package com.tuxy.airo.ui.components
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -314,11 +313,11 @@ fun SegmentedTabs(
         ) {
             options.forEachIndexed { index, label ->
                 val selected = index == selectedIndex
-                val content by animateColorAsState(
-                    if (selected) MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    label = "segmentedContent",
-                )
+                val content = if (selected) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
                 Box(
                     modifier = Modifier
                         .weight(1f)

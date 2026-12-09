@@ -6,8 +6,10 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.tuxy.airo.background.FlightNotifications
 import com.tuxy.airo.feature.shell.AiroRoot
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -24,6 +26,14 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             AiroRoot(container, initialFlightId = intent.getLongExtra(EXTRA_FLIGHT_ID, 0L).takeIf { it > 0 })
+        }
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching {
+                FlightNotifications.syncLiveFlights(
+                    this@MainActivity,
+                    container.repository.observeFlights().first(),
+                )
+            }
         }
     }
 

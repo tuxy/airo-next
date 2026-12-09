@@ -113,7 +113,7 @@ fun FlightDetailsScreen(
     onShareItinerary: (Flight) -> Unit,
     onShareCalendar: (Flight) -> Unit,
     onCopyItinerary: (Flight) -> Unit,
-    onOpenBoard: (String) -> Unit = {},
+    onOpenBoard: (String, String) -> Unit = { _, _ -> },
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -310,42 +310,11 @@ fun FlightDetailsScreen(
                             )
                         }
                 }
-                    FlightBoardCard(flight, settings)
-                    AiroCard(
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        onClick = { onOpenBoard(flight.origin.iata) },
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                Icons.Outlined.FlightTakeoff,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(R.string.airport_board),
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                Text(
-                                    text = stringResource(
-                                        R.string.airport_board_subtitle,
-                                        flight.origin.iata,
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.outline,
-                            )
-                        }
-                    }
+                    FlightBoardCard(
+                    flight = flight,
+                    settings = settings,
+                    onClick = { onOpenBoard(flight.origin.iata, flight.destination.iata) },
+                )
                 if (flight.aircraft != null) {
                         AircraftCard(flight)
                 }
@@ -623,8 +592,15 @@ private fun NextActionCard(flight: Flight, settings: Settings, now: Instant) {
 }
 
 @Composable
-private fun FlightBoardCard(flight: Flight, settings: Settings) {
-    AiroCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+private fun FlightBoardCard(
+    flight: Flight,
+    settings: Settings,
+    onClick: () -> Unit,
+) {
+    AiroCard(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        onClick = onClick,
+    ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -633,6 +609,13 @@ private fun FlightBoardCard(flight: Flight, settings: Settings) {
                 )
                 Spacer(Modifier.weight(1f))
                 StatusPill(flight.status)
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.size(18.dp),
+                )
             }
             Spacer(Modifier.height(14.dp))
             Row {
@@ -787,7 +770,7 @@ private fun AircraftCard(flight: Flight) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
+                    .aspectRatio(4f / 3f)
                     .background(
                         Brush.linearGradient(
                             listOf(
@@ -808,7 +791,7 @@ private fun AircraftCard(flight: Flight) {
                     AsyncImage(
                         model = aircraft.photoUrl,
                         contentDescription = stringResource(R.string.aircraft),
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }

@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.graphics.drawable.Icon
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -14,18 +15,26 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.tuxy.airo.MainActivity
 import com.tuxy.airo.R
+import com.tuxy.airo.core.model.Flight
+import com.tuxy.airo.core.model.FlightPhase
+import com.tuxy.airo.core.time.AiroTime
 import com.tuxy.airo.data.prefs.Settings
 import com.tuxy.airo.domain.FlightChange
 import com.tuxy.airo.ui.text.ChangeNarrator
+import com.tuxy.airo.ui.text.statusLabel
+import java.time.Duration
+import java.time.Instant
 import java.time.ZonedDateTime
 
 object FlightNotifications {
     const val CHANNEL_ALERTS = "airo_flight_alerts"
     const val CHANNEL_CHANGES = "airo_flight_changes"
+    const val CHANNEL_LIVE = "airo_live_flight"
 
     private const val REMINDER_BASE = 10_000
     private const val CHANGE_BASE = 20_000
     private const val CHANGE_SUMMARY_ID = 1_000_000
+    private const val LIVE_BASE = 30_000
     private const val GROUP_CHANGES = "airo_changes"
 
     fun ensureChannels(context: Context) {
@@ -49,6 +58,85 @@ object FlightNotifications {
                 description = context.getString(R.string.notification_channel_changes_desc)
             },
         )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_LIVE,
+                    context.getString(R.string.notification_channel_live),
+                    NotificationManager.IMPORTANCE_LOW,
+                ).apply {
+                    description = context.getString(R.string.notification_channel_live_desc)
+                    setShowBadge(false)
+                    setSound(null, null)
+                },
+            )
+        }
+    }
+
+    /**
+     * Android 16 Live Update for in-flight flights. This is a promoted ongoing
+     * progress notification; it is not posted at all below Android 16.
+     */
+    fun syncLiveFlights(context: Context, flights: List<Flight>, now: Instant = Instant.now()) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return
+        ensureChannels(context)
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.activeNotifications
+            .filter { it.notification.channelId == CHANNEL_LIVE }
+            .forEach { manager.cancel(it.id) }
+        flights.forEach { flight ->
+            val phase = flight.phase(now)
+            if (phase == FlightPhase.EnRoute || phase == FlightPhase.Landing ||
+                phase == FlightPhase.Departed
+            ) {
+                postLive(context, manager, flight, now)
+            }
+        }
+    }
+
+    private fun postLive(
+        context: Context,
+        manager: NotificationManager,
+        flight: Flight,
+        now: Instant,
+    ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return
+        val total = Duration.between(flight.effectiveDeparture, flight.effectiveArrival)
+            .toMillis().coerceAtLeast(1)
+        val elapsed = Duration.between(flight.effectiveDeparture, now).toMillis().coerceIn(0, total)
+        val percent = ((elapsed * 100) / total).toInt()
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(MainActivity.EXTRA_FLIGHT_ID, flight.id)
+        }
+        val pending = PendingIntent.getActivity(
+            context,
+            LIVE_BASE + flight.id.toInt(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val style = Notification.ProgressStyle()
+            .setProgress(percent)
+            .setProgressIndeterminate(false)
+            .setStyledByProgress(true)
+            .setProgressStartIcon(Icon.createWithResource(context, R.drawable.ic_map_origin))
+            .setProgressEndIcon(Icon.createWithResource(context, R.drawable.ic_map_destination))
+        val notification = Notification.Builder(context, CHANNEL_LIVE)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("${flight.callSign} · ${flight.origin.iata} → ${flight.destination.iata}")
+            .setContentText(
+                "${statusLabel(context, flight.status)} · " +
+                    AiroTime.formatCountdown(flight.effectiveArrival, now),
+            )
+            .setContentIntent(pending)
+            .setCategory(Notification.CATEGORY_PROGRESS)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setStyle(style)
+            .build()
+        // FLAG_PROMOTED_ONGOING is the public marker for Android 16 Live Updates.
+        notification.flags = notification.flags or Notification.FLAG_PROMOTED_ONGOING
+        manager.notify(LIVE_BASE + flight.id.toInt(), notification)
     }
 
     fun notifyReminder(context: Context, flightId: Long, title: String, body: String) {
@@ -117,6 +205,7 @@ object FlightNotifications {
 
     fun cancelFlight(context: Context, flightId: Long) {
         val manager = NotificationManagerCompat.from(context)
+        manager.cancel(LIVE_BASE + flightId.toInt())
         manager.cancel(REMINDER_BASE + flightId.toInt())
         manager.cancel(CHANGE_BASE + flightId.toInt())
     }

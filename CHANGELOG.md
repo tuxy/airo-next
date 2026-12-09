@@ -45,6 +45,11 @@ the repository and the local `dist/` builds.
   circle; the same Airo logo is used by the launcher, rail and empty states.
 - Settings clean-up: no clipped switch, aligned weather-cache row, simplified
   About sources, and removed navigation experiment.
+- Airport board is opened by tapping the Flight details card, has airport and
+  direction tabs, swipes across all four boards, and has no airport search.
+- Aircraft photo uses a 4:3 Fit frame so the whole image is visible.
+- Upcoming/Past pill slides without fading the labels.
+- Android 16+ live update for airborne flights.
 
 ### Changed
 

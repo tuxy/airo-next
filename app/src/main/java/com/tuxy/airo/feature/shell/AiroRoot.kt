@@ -117,6 +117,7 @@ fun AiroRoot(container: AppContainer, initialFlightId: Long? = null) {
             val compact = maxWidth < 600.dp
             val expanded = maxWidth >= 840.dp
             var tab by rememberSaveable { mutableStateOf(0) }
+            var modalOpen by remember { mutableStateOf(false) }
             val rootPager = rememberPagerState(pageCount = { RootTab.entries.size })
             val rootScope = rememberCoroutineScope()
 
@@ -180,12 +181,14 @@ fun AiroRoot(container: AppContainer, initialFlightId: Long? = null) {
                             state = rootPager,
                             modifier = Modifier.fillMaxSize(),
                             beyondViewportPageCount = 1,
+                            userScrollEnabled = !modalOpen,
                         ) { index ->
                             RootContent(
                                 tab = RootTab.entries[index],
                                 container = container,
                                 initialFlightId = initialFlightId,
                                 onOpenJourney = { selectTab(1) },
+                                onModalChanged = { modalOpen = it },
                             )
                         }
                     }
@@ -201,12 +204,14 @@ private fun RootContent(
     container: AppContainer,
     initialFlightId: Long?,
     onOpenJourney: () -> Unit,
+    onModalChanged: (Boolean) -> Unit,
 ) {
     when (tab) {
         RootTab.Flights -> FlightsTab(
             container = container,
             initialFlightId = initialFlightId,
             onOpenJourney = onOpenJourney,
+            onModalChanged = onModalChanged,
         )
         RootTab.Journey -> CenteredContent { StatsTab(container) }
         RootTab.Wallet -> CenteredContent { WalletTab(container) }
@@ -292,6 +297,7 @@ private fun FlightsTab(
     container: AppContainer,
     initialFlightId: Long? = null,
     onOpenJourney: () -> Unit = {},
+    onModalChanged: (Boolean) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -322,7 +328,10 @@ private fun FlightsTab(
 
     var addOpen by rememberSaveable { mutableStateOf(false) }
     var ticketFlightId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var boardAirportCode by rememberSaveable { mutableStateOf<String?>(null) }
+    var boardRoute by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
+    LaunchedEffect(boardRoute, addOpen, ticketFlightId) {
+        onModalChanged(boardRoute != null || addOpen || ticketFlightId != null)
+    }
 
     val navigator = rememberListDetailPaneScaffoldNavigator<Long>()
     val selectedId = navigator.currentDestination?.contentKey
@@ -471,7 +480,7 @@ private fun FlightsTab(
                                     }
                                 },
                                 onShowTicket = { flight?.let { ticketFlightId = it.id } },
-                                onOpenBoard = { boardAirportCode = it },
+                                onOpenBoard = { origin, destination -> boardRoute = origin to destination },
                                 onShareItinerary = { f ->
                                     container.ics.shareText(
                                         container.ics.itineraryText(f, detailSettings),
@@ -535,11 +544,12 @@ private fun FlightsTab(
         )
     }
 
-    boardAirportCode?.let { code ->
+    boardRoute?.let { route ->
         FlightBoardScreen(
             container = container,
-            initialCode = code,
-            onDismiss = { boardAirportCode = null },
+            initialCode = route.first,
+            destinationCode = route.second,
+            onDismiss = { boardRoute = null },
         )
     }
 

@@ -518,4 +518,8 @@
     <string name="airo_logo">Airo</string>
     <string name="wallet_program_name">Program name</string>
     <string name="wallet_name">Name</string>
+    <string name="board_airport_section">Airport</string>
+    <string name="board_direction_section">Board</string>
+    <string name="notification_channel_live">Live flight</string>
+    <string name="notification_channel_live_desc">Progress for flights that are currently in the air.</string>
 </resources>

@@ -165,6 +165,12 @@ The carbon card is now two compact rows: estimate + Low/Medium/High index, then
 the body-clock plan. The explanatory paragraph is gone; the number is an
 estimate, not an offset, and the index makes that readable at a glance.
 
+The board is opened from the Flight details card itself, not a menu. Airport is
+the primary axis, board direction the secondary axis; both are visible as
+separate segmented controls and the whole surface swipes between the four
+combinations. The aircraft photo uses a 4:3 Fit frame so the whole image is
+visible.
+
 A dense, glanceable departure/arrival list: local time on the left, flight and
 counterpart airport in the middle, status and gate/terminal on the right.
 Scheduled times stay visible when revised, with the revised time in the primary

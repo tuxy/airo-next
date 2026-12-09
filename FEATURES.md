@@ -109,7 +109,16 @@ scheduled vs revised times, status, gate/terminal and aircraft. It uses the
 existing AiroAPI FIDS proxy today; a cached `/board/{iata}` contract for
 `airoapi` is specified in `docs/AIROAPI_FLIGHT_BOARD.md`.
 
-### 9. Legacy import
+### 9. Android 16 live flight update
+
+On Android 16+ (API 36), an airborne flight gets a promoted ongoing progress
+notification with the route, status and arrival countdown. It is built with
+`Notification.ProgressStyle` and `FLAG_PROMOTED_ONGOING`; on Android 15 and
+older the code path is skipped entirely and no channel/notification is created.
+It is refreshed by the background worker and on app launch, and removed when the
+flight lands or is deleted.
+
+### 10. Legacy import
 
 On release builds with the same `applicationId`, the app can read the old
 `flight_database` SQLite file, map the v4 columns, preserve ticket barcodes and

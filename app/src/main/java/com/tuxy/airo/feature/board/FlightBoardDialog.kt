@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +39,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,27 +70,23 @@ import com.tuxy.airo.ui.components.StatusTone
 import com.tuxy.airo.ui.text.statusLabel
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.launch
 
 @Composable
 fun FlightBoardScreen(
     container: AppContainer,
     initialCode: String,
+    destinationCode: String,
     onDismiss: () -> Unit,
 ) {
-    val viewModel: FlightBoardViewModel = viewModel(
-        key = "board-${initialCode.uppercase()}",
-        factory = remember(container, initialCode) {
-            FlightBoardViewModel.Factory(
-                container.flightApi,
-                container.settings,
-                container.airportDirectory,
-                initialCode,
-            )
-        },
+    val airports = listOf(
+        initialCode.trim().uppercase().take(3).ifBlank { "SIN" },
+        destinationCode.trim().uppercase().take(3).ifBlank { initialCode.trim().uppercase().take(3) },
     )
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    val settings by container.settings.settings
-        .collectAsStateWithLifecycle(initialValue = Settings())
+    val pagerState = rememberPagerState(pageCount = { 4 })
+    val scope = rememberCoroutineScope()
+    val primary = pagerState.currentPage / 2
+    val secondary = pagerState.currentPage % 2
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -101,7 +100,6 @@ fun FlightBoardScreen(
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .imePadding(),
-            shape = RoundedCornerShape(0.dp),
             color = MaterialTheme.colorScheme.background,
         ) {
             Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 8.dp)) {
@@ -122,161 +120,170 @@ fun FlightBoardScreen(
                         tone = StatusTone.Info,
                     )
                 }
-
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = state.code,
-                        onValueChange = viewModel::setCode,
-                        label = { Text(stringResource(R.string.board_airport_code)) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { viewModel.search() }),
-                        shape = RoundedCornerShape(18.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Button(
-                        onClick = viewModel::search,
-                        enabled = !state.loading && state.code.length == 3,
-                    ) {
-                        Icon(
-                            Icons.Outlined.Search,
-                            contentDescription = stringResource(R.string.search_flights),
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.board_airport_section),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                SegmentedTabs(
+                    options = airports,
+                    selectedIndex = primary,
+                    onSelect = { index ->
+                        scope.launch {
+                            pagerState.animateScrollToPage(index * 2 + secondary)
+                        }
+                    },
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.board_direction_section),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 SegmentedTabs(
                     options = listOf(
                         stringResource(R.string.board_departures),
                         stringResource(R.string.board_arrivals),
                     ),
-                    selectedIndex = state.direction.ordinal,
-                    onSelect = {
-                        viewModel.setDirection(
-                            if (it == 0) BoardDirection.Departures else BoardDirection.Arrivals,
-                        )
+                    selectedIndex = secondary,
+                    onSelect = { index ->
+                        scope.launch {
+                            pagerState.animateScrollToPage(primary * 2 + index)
+                        }
                     },
+                    modifier = Modifier.padding(top = 4.dp),
                 )
-                Row(
-                    modifier = Modifier.padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    FilterChip(
-                        selected = state.windowHours == 6,
-                        onClick = { viewModel.setWindow(6) },
-                        label = { Text(stringResource(R.string.board_next_6h)) },
-                    )
-                    FilterChip(
-                        selected = state.windowHours == 12,
-                        onClick = { viewModel.setWindow(12) },
-                        label = { Text(stringResource(R.string.board_next_12h)) },
-                    )
-                    Spacer(Modifier.weight(1f))
-                    IconButton(onClick = viewModel::load, enabled = !state.loading) {
-                        Icon(
-                            Icons.Filled.Refresh,
-                            contentDescription = stringResource(R.string.cd_refresh),
-                        )
-                    }
-                }
-
-                val zone = state.zoneId
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = buildString {
-                            val airport = state.airport
-                            if (airport != null) {
-                                append(airport.iata)
-                                if (airport.city.isNotBlank()) append(" · ").append(airport.city)
-                            } else {
-                                append(state.code)
-                            }
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.weight(1f).padding(top = 8.dp),
+                    beyondViewportPageCount = 1,
+                ) { page ->
+                    BoardPage(
+                        container = container,
+                        airportIata = airports[page / 2],
+                        direction = if (page % 2 == 0) {
+                            BoardDirection.Departures
+                        } else {
+                            BoardDirection.Arrivals
                         },
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = buildString {
-                            append(
-                                AiroTime.formatTime(
-                                    state.board?.from ?: Instant.now(),
-                                    zone,
-                                    settings.use24Hour,
-                                ),
-                            )
-                            append(" – ")
-                            append(
-                                AiroTime.formatTime(
-                                    state.board?.to ?: Instant.now(),
-                                    zone,
-                                    settings.use24Hour,
-                                ),
-                            )
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline,
                     )
                 }
+            }
+        }
+    }
+}
 
-                when {
-                    state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                    state.error != null -> Column(
-                        Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text(
-                            text = state.error.orEmpty(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        TextButton(onClick = viewModel::load) {
-                            Text(stringResource(R.string.retry))
+@Composable
+private fun BoardPage(
+    container: AppContainer,
+    airportIata: String,
+    direction: BoardDirection,
+) {
+    val viewModel: FlightBoardViewModel = viewModel(
+        key = "board-$airportIata-${direction.name}",
+        factory = remember(container, airportIata, direction) {
+            FlightBoardViewModel.Factory(
+                container.flightApi,
+                container.settings,
+                container.airportDirectory,
+                airportIata,
+                direction,
+            )
+        },
+    )
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val settings by container.settings.settings
+        .collectAsStateWithLifecycle(initialValue = Settings())
+    val zone = state.zoneId
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = buildString {
+                        append(airportIata)
+                        state.airport?.city?.takeIf { it.isNotBlank() }?.let {
+                            append(" · ").append(it)
                         }
-                    }
-                    state.board == null || state.board!!.flights.isEmpty() -> Box(
-                        Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.board_empty),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    text = AiroTime.formatTime(
+                        state.board?.from ?: Instant.now(),
+                        zone,
+                        settings.use24Hour,
+                    ) + " – " + AiroTime.formatTime(
+                        state.board?.to ?: Instant.now(),
+                        zone,
+                        settings.use24Hour,
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline,
+                )
+            }
+            IconButton(onClick = viewModel::load, enabled = !state.loading) {
+                Icon(
+                    Icons.Filled.Refresh,
+                    contentDescription = stringResource(R.string.cd_refresh),
+                )
+            }
+        }
+
+        when {
+            state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            state.error != null -> Column(
+                Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = state.error.orEmpty(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = viewModel::load) {
+                    Text(stringResource(R.string.retry))
+                }
+            }
+            state.board == null || state.board!!.flights.isEmpty() -> Box(
+                Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.board_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            else -> {
+                val board = state.board!!
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(board.flights, key = { "${it.number}-${it.scheduledAt}" }) { flight ->
+                        BoardRow(
+                            flight = flight,
+                            zone = zone,
+                            use24Hour = settings.use24Hour,
+                            direction = board.direction,
+                        )
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                         )
                     }
-                    else -> {
-                        val board = state.board!!
-                        LazyColumn(Modifier.fillMaxSize()) {
-                            items(board.flights, key = { "${it.number}-${it.scheduledAt}" }) { flight ->
-                                BoardRow(
-                                    flight = flight,
-                                    zone = zone,
-                                    use24Hour = settings.use24Hour,
-                                    direction = board.direction,
-                                )
-                                HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                )
-                            }
-                            item {
-                                Text(
-                                    text = stringResource(R.string.board_prototype_note),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.outline,
-                                    modifier = Modifier.padding(vertical = 12.dp),
-                                )
-                            }
-                        }
+                    item {
+                        Text(
+                            text = stringResource(R.string.board_prototype_note),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.padding(vertical = 12.dp),
+                        )
                     }
                 }
             }

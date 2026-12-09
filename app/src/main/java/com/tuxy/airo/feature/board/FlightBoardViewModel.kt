@@ -39,9 +39,13 @@ class FlightBoardViewModel(
     private val settings: SettingsRepository,
     private val directory: AirportDirectory,
     initialCode: String,
+    initialDirection: BoardDirection = BoardDirection.Departures,
 ) : ViewModel() {
     private val _state = MutableStateFlow(
-        BoardUiState(code = initialCode.trim().uppercase().take(3)),
+        BoardUiState(
+            code = initialCode.trim().uppercase().take(3),
+            direction = initialDirection,
+        ),
     )
     val state: StateFlow<BoardUiState> = _state.asStateFlow()
 
@@ -134,9 +138,10 @@ class FlightBoardViewModel(
         private val settings: SettingsRepository,
         private val directory: AirportDirectory,
         private val initialCode: String,
+        private val initialDirection: BoardDirection,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            FlightBoardViewModel(api, settings, directory, initialCode) as T
+            FlightBoardViewModel(api, settings, directory, initialCode, initialDirection) as T
     }
 }
