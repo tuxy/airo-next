@@ -4,15 +4,18 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [FlightEntity::class, WeatherEntity::class],
-    version = 1,
+    entities = [FlightEntity::class, WeatherEntity::class, WalletEntity::class],
+    version = 2,
     exportSchema = true,
 )
 abstract class AiroDatabase : RoomDatabase() {
     abstract fun flightDao(): FlightDao
     abstract fun weatherDao(): WeatherDao
+    abstract fun walletDao(): WalletDao
 
     companion object {
         private const val NAME = "airo.db"
@@ -28,8 +31,27 @@ abstract class AiroDatabase : RoomDatabase() {
             )
                 // v1 is the first schema of the rewrite. Future versions add
                 // explicit migrations here rather than destructive fallbacks.
+                .addMigrations(MIGRATION_1_2)
                 .build()
                 .also { instance = it }
+        }
+
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS wallet_cards (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        type TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        subtitle TEXT NOT NULL,
+                        code TEXT NOT NULL,
+                        format TEXT NOT NULL,
+                        createdAtUtc INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+            }
         }
     }
 }

@@ -98,6 +98,10 @@ are beside it.
 
 ### Flights
 
+By default, the four sections are one horizontal pager, synchronised with the
+bottom bar/rail. The temporary Navigation setting can move the swipe gesture to
+Upcoming/Past or disable it; Upcoming/Past remain a segmented control by default.
+
 A single hero answers “what is next?”: route, local times, countdown, status and
 progress. The list below is grouped by origin-local date. The hero flight is not
 repeated in the list; when it is the only flight, a quiet “No other flights in
@@ -145,6 +149,28 @@ The journal is deliberately not a leaderboard. A large count and distance sit on
 a soft gradient; countries, airports, airlines and CO₂e follow as small tiles.
 Top airlines/airports use quiet proportional bars; routes are a short list. The
 carbon note is always visible and explicitly not an offset.
+
+### Wallet
+
+A wallet is not a boarding pass, so it gets its own, softer surface: a vertical
+short-pull stack of tonal cards. The previous/next card sits just behind the
+current one, its edge visible above or below; dragging pulls the next card into
+focus. Each card has a barcode preview and page dots. Tapping opens a
+paper-white code surface for scanning at a till. The carousel is deliberately
+the only playful gesture in the app; the rest stays quiet. Adding is one sheet:
+scan or type, pick a type and symbology, save.
+
+### Airport board (preview)
+
+The carbon card is now two compact rows: estimate + Low/Medium/High index, then
+the body-clock plan. The explanatory paragraph is gone; the number is an
+estimate, not an offset, and the index makes that readable at a glance.
+
+A dense, glanceable departure/arrival list: local time on the left, flight and
+counterpart airport in the middle, status and gate/terminal on the right.
+Scheduled times stay visible when revised, with the revised time in the primary
+colour. The dialog is explicitly marked **Preview** until the cached AiroAPI
+board endpoint ships.
 
 ### Add flow
 

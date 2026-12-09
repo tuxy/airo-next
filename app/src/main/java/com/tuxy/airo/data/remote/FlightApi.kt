@@ -66,6 +66,7 @@ class FlightApi(
 ) {
     private val listType = Types.newParameterizedType(List::class.java, FlightDto::class.java)
     private val listAdapter = moshi.adapter<List<FlightDto>>(listType)
+    private val boardAdapter = moshi.adapter(BoardResponseDto::class.java)
     private val errorAdapter = moshi.adapter(ApiErrorDto::class.java)
 
     suspend fun getFlight(
@@ -136,6 +137,99 @@ class FlightApi(
         failure ?: ApiResult.Failure(Unknown)
     }
 
+
+    /**
+     * Airport departures/arrivals board (FIDS). AeroDataBox limits the query
+     * window to 12 hours, so the caller supplies short local-time bounds.
+     */
+    suspend fun getBoard(
+        airportIata: String,
+        airportName: String,
+        fromLocal: String,
+        toLocal: String,
+        direction: com.tuxy.airo.core.model.BoardDirection,
+        from: java.time.Instant,
+        to: java.time.Instant,
+        config: ApiConfig,
+    ): ApiResult<com.tuxy.airo.core.model.AirportBoard> = withContext(Dispatchers.IO) {
+        if (!config.isConfigured) {
+            return@withContext ApiResult.Failure(
+                NotConfigured,
+                detail = "No API endpoint is configured.",
+            )
+        }
+        val code = airportIata.trim().uppercase()
+        if (code.length != 3 || code.any { !it.isLetter() }) {
+            return@withContext ApiResult.Failure(InvalidUrl, detail = "Enter a 3-letter airport code.")
+        }
+        val url = buildBoardUrl(config, code, fromLocal, toLocal, direction)
+            ?: return@withContext ApiResult.Failure(
+                InvalidUrl,
+                detail = "The configured endpoint is not a valid URL.",
+            )
+        val request = Request.Builder()
+            .url(url)
+            .header("Accept", "application/json")
+            .header("User-Agent", com.tuxy.airo.BuildConfig.USER_AGENT)
+            .apply {
+                config.apiKey?.takeIf { it.isNotBlank() }?.let { key ->
+                    if (config.isRapidApi) {
+                        header("x-rapidapi-key", key)
+                        header("x-rapidapi-host", url.host)
+                    } else {
+                        header("x-magicapi-key", key)
+                        header("x-api-key", key)
+                    }
+                }
+            }
+            .build()
+
+        var failure: ApiResult.Failure? = null
+        repeat(MAX_ATTEMPTS) { attempt ->
+            when (val outcome = execute(request)) {
+                is Outcome.Ok -> {
+                    val parsed = runCatching {
+                        boardAdapter.fromJson(outcome.body)
+                            ?: BoardResponseDto()
+                    }.fold(
+                        onSuccess = { dto ->
+                            ApiResult.Success(
+                                BoardMapper.toDomain(
+                                    dto = dto,
+                                    airportIata = code,
+                                    airportName = airportName,
+                                    direction = direction,
+                                    from = from,
+                                    to = to,
+                                ),
+                            )
+                        },
+                        onFailure = {
+                            ApiResult.Failure(Parse, detail = "Unexpected board response.", cause = it)
+                        },
+                    )
+                    return@withContext parsed
+                }
+                is Outcome.Http -> {
+                    failure = mapHttpError(outcome.code, outcome.body)
+                    if (!outcome.code.isRetryable() || attempt == MAX_ATTEMPTS - 1) {
+                        return@withContext failure
+                    }
+                }
+                is Outcome.Network -> {
+                    failure = if (outcome.error is SocketTimeoutException) {
+                        ApiResult.Failure(Timeout, cause = outcome.error)
+                    } else {
+                        ApiResult.Failure(Network, cause = outcome.error)
+                    }
+                    if (attempt == MAX_ATTEMPTS - 1) return@withContext failure
+                }
+            }
+            delay(RETRY_DELAYS_MS[attempt])
+        }
+        failure ?: ApiResult.Failure(Unknown)
+    }
+
     /**
      * Lightweight reachability probe. Any HTTP answer other than auth failure
      * proves DNS/TLS/connectivity and a reachable service.
@@ -175,6 +269,28 @@ class FlightApi(
             )
         }
     }
+
+    private fun buildBoardUrl(
+        config: ApiConfig,
+        airportIata: String,
+        fromLocal: String,
+        toLocal: String,
+        direction: com.tuxy.airo.core.model.BoardDirection,
+    ) = config.baseUrl.toHttpUrlOrNull()
+        ?.newBuilder()
+        ?.apply {
+            if (build().pathSegments.lastOrNull() != "flights") {
+                addPathSegment("flights")
+            }
+            addPathSegment("Airports")
+            addPathSegment("iata")
+            addPathSegment(airportIata)
+            addPathSegment(fromLocal)
+            addPathSegment(toLocal)
+            addQueryParameter("direction", direction.apiValue)
+            addQueryParameter("withCancelled", "true")
+        }
+        ?.build()
 
     private fun buildUrl(config: ApiConfig, flightNumber: String, date: LocalDate) =
         config.baseUrl.toHttpUrlOrNull()

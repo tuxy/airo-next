@@ -12,11 +12,11 @@
 | AeroDataBox direct / RapidAPI | Provider + endpoint + key; RapidAPI headers detected | ✅ |
 | Automatic refresh | Adaptive WorkManager chain | ✅ |
 | Notification on refresh changes | Per-flight grouped change notifications | ✅ |
-| Upcoming / past tabs | Segmented tabs with live counts | ✅ |
+| Upcoming / past tabs | Segmented tabs by default; the temporary navigation setting can page them horizontally | ✅ |
 | Grouping by date | Origin-local date headers (Today/Tomorrow/date) | ✅ |
 | Flight grouping / layovers | `JourneyGrouper` groups connecting legs across dates; layover chips flag short/impossible connections | ✅ |
 | Route map and progress | MapLibre, great-circle, antimeridian-safe, live marker; palette-matched custom light/dark styles | ✅ |
-| Aircraft information and photo | Model/registration/photo with author attribution | ✅ |
+| Aircraft information and photo | Always-visible aircraft card with model/registration, photo when available, and a palette placeholder otherwise | ✅ |
 | Flights organised by date | Date headers and local times | ✅ |
 | Boarding-pass scanning | ZXing embedded, IATA BCBP parser, secure render | ✅ |
 | Boarding / ticket screen | Paper ticket, barcode, PNR, seat, class | ✅ |
@@ -74,7 +74,9 @@ Transparent factors in `CarbonEstimator`:
 Short flights receive a load-factor uplift (1.30 below 800 km, 1.18 below
 1,500 km); long-haul receives a 0.92 efficiency credit above 8,000 km. The figure
 is based on great-circle distance or the provider's distance, not actual track
-or aircraft type. Always labelled as an estimate, not an offset.
+or aircraft type. A simple Low (<150 kg), Medium (<600 kg) or High index sits
+next to the figure; the details card deliberately omits the long caveat so the
+body-clock guidance stays readable.
 
 ### 5. Body-clock plan
 
@@ -89,7 +91,26 @@ over 2–5 nights. General travel guidance, explicitly not medical advice.
 - Share/copy a plain-text itinerary with local times, terminal, gate and status.
 - FileProvider-backed sharing; no cloud service.
 
-### 7. Legacy import
+### 7. Wallet carousel
+
+Loyalty cards, memberships and other barcode-backed cards live in a local Room
+table (`wallet_cards`, schema v2). Cards can be scanned with ZXing or entered
+manually, then pulled up/down in a vertical short-stack carousel, opened
+full-screen, copied or deleted. The form starts with the card type, changes its
+labels accordingly (loyalty program/airline, membership/organization, card/
+description), and infers the barcode format from the scanned or typed content
+while still allowing an override. Formats: QR, Code 128, Aztec, PDF417 and Data
+Matrix. Nothing leaves the device and no account is required.
+
+### 8. Airport board preview
+
+A departure/arrival board for an airport, opened from a flight's overflow menu.
+It supports departures/arrivals, 6- or 12-hour windows, airport-code entry,
+scheduled vs revised times, status, gate/terminal and aircraft. It uses the
+existing AiroAPI FIDS proxy today; a cached `/board/{iata}` contract for
+`airoapi` is specified in `docs/AIROAPI_FLIGHT_BOARD.md`.
+
+### 9. Legacy import
 
 On release builds with the same `applicationId`, the app can read the old
 `flight_database` SQLite file, map the v4 columns, preserve ticket barcodes and

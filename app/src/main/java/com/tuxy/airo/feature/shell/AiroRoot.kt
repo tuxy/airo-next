@@ -8,6 +8,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Flight
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.FlightTakeoff
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Settings
@@ -31,8 +34,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -65,9 +70,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tuxy.airo.R
 import com.tuxy.airo.core.model.Flight
 import com.tuxy.airo.data.prefs.Settings
+import com.tuxy.airo.data.prefs.NavigationMode
 import com.tuxy.airo.data.prefs.ThemeMode
 import com.tuxy.airo.di.AppContainer
 import com.tuxy.airo.feature.add.AddFlightDialog
+import com.tuxy.airo.feature.board.FlightBoardDialog
 import com.tuxy.airo.feature.add.AddFlightState
 import com.tuxy.airo.feature.add.AddFlightViewModel
 import com.tuxy.airo.feature.details.DetailsNotice
@@ -78,6 +85,8 @@ import com.tuxy.airo.feature.flights.FlightsScreen
 import com.tuxy.airo.feature.flights.FlightsViewModel
 import com.tuxy.airo.feature.settings.SettingsScreen
 import com.tuxy.airo.feature.settings.SettingsViewModel
+import com.tuxy.airo.feature.wallet.WalletScreen
+import com.tuxy.airo.feature.wallet.WalletViewModel
 import com.tuxy.airo.feature.stats.StatsScreen
 import com.tuxy.airo.feature.stats.StatsViewModel
 import com.tuxy.airo.feature.ticket.TicketDialog
@@ -88,6 +97,7 @@ import kotlinx.coroutines.launch
 private enum class RootTab(val labelRes: Int) {
     Flights(R.string.nav_flights),
     Journey(R.string.nav_stats),
+    Wallet(R.string.nav_wallet),
     Settings(R.string.nav_settings),
 }
 
@@ -111,6 +121,29 @@ fun AiroRoot(container: AppContainer, initialFlightId: Long? = null) {
             val compact = maxWidth < 600.dp
             val expanded = maxWidth >= 840.dp
             var tab by rememberSaveable { mutableStateOf(0) }
+            val navMode = settings.navigationMode
+            val sectionsSwipe = navMode == NavigationMode.Sections
+            val flightsSwipe = navMode == NavigationMode.Flights
+            val rootPager = rememberPagerState(pageCount = { RootTab.entries.size })
+            val rootScope = rememberCoroutineScope()
+
+            fun selectTab(index: Int) {
+                tab = index
+                if (sectionsSwipe) {
+                    rootScope.launch { rootPager.animateScrollToPage(index) }
+                }
+            }
+
+            LaunchedEffect(rootPager.currentPage, sectionsSwipe) {
+                if (sectionsSwipe && tab != rootPager.currentPage) {
+                    tab = rootPager.currentPage
+                }
+            }
+            LaunchedEffect(sectionsSwipe) {
+                if (sectionsSwipe && rootPager.currentPage != tab) {
+                    rootPager.scrollToPage(tab)
+                }
+            }
 
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
@@ -120,18 +153,26 @@ fun AiroRoot(container: AppContainer, initialFlightId: Long? = null) {
                             RootTab.entries.forEachIndexed { index, item ->
                                 NavigationBarItem(
                                     selected = tab == index,
-                                    onClick = { tab = index },
+                                    onClick = { selectTab(index) },
                                     icon = {
                                         Icon(
                                             when (item) {
                                                 RootTab.Flights -> Icons.Filled.FlightTakeoff
                                                 RootTab.Journey -> Icons.Filled.Public
+                                                RootTab.Wallet -> Icons.Filled.AccountBalanceWallet
                                                 RootTab.Settings -> Icons.Filled.Settings
                                             },
                                             contentDescription = null,
                                         )
                                     },
                                     label = { Text(stringResource(item.labelRes)) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    ),
                                 )
                             }
                         }
@@ -146,26 +187,65 @@ fun AiroRoot(container: AppContainer, initialFlightId: Long? = null) {
                     if (!compact) {
                         AiroNavigationRail(
                             selected = tab,
-                            onSelect = { tab = it },
+                            onSelect = { selectTab(it) },
                             expanded = expanded,
                         )
                     }
                     Box(Modifier.fillMaxSize()) {
-                        AnimatedContent(
-                            targetState = tab,
-                            transitionSpec = { fadeIn() togetherWith fadeOut() },
-                            label = "rootTab",
-                        ) { current ->
-                            when (RootTab.entries[current]) {
-                                RootTab.Flights -> FlightsTab(container, initialFlightId) { tab = 1 }
-                                RootTab.Journey -> CenteredContent { StatsTab(container) }
-                                RootTab.Settings -> CenteredContent { SettingsTab(container) }
+                        if (sectionsSwipe) {
+                            HorizontalPager(
+                                state = rootPager,
+                                modifier = Modifier.fillMaxSize(),
+                                beyondViewportPageCount = 1,
+                            ) { index ->
+                                RootContent(
+                                    tab = RootTab.entries[index],
+                                    container = container,
+                                    initialFlightId = initialFlightId,
+                                    flightsSwipe = flightsSwipe,
+                                    onOpenJourney = { selectTab(1) },
+                                )
+                            }
+                        } else {
+                            AnimatedContent(
+                                targetState = tab,
+                                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                                label = "rootTab",
+                            ) { current ->
+                                RootContent(
+                                    tab = RootTab.entries[current],
+                                    container = container,
+                                    initialFlightId = initialFlightId,
+                                    flightsSwipe = flightsSwipe,
+                                    onOpenJourney = { selectTab(1) },
+                                )
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RootContent(
+    tab: RootTab,
+    container: AppContainer,
+    initialFlightId: Long?,
+    flightsSwipe: Boolean,
+    onOpenJourney: () -> Unit,
+) {
+    when (tab) {
+        RootTab.Flights -> FlightsTab(
+            container = container,
+            initialFlightId = initialFlightId,
+            onOpenJourney = onOpenJourney,
+            swipeFlights = flightsSwipe,
+        )
+        RootTab.Journey -> CenteredContent { StatsTab(container) }
+        RootTab.Wallet -> CenteredContent { WalletTab(container) }
+        RootTab.Settings -> CenteredContent { SettingsTab(container) }
     }
 }
 
@@ -219,6 +299,7 @@ private fun AiroNavigationRail(
                         when (item) {
                             RootTab.Flights -> Icons.Filled.FlightTakeoff
                             RootTab.Journey -> Icons.Filled.Public
+                            RootTab.Wallet -> Icons.Filled.AccountBalanceWallet
                             RootTab.Settings -> Icons.Filled.Settings
                         },
                         contentDescription = null,
@@ -229,6 +310,13 @@ private fun AiroNavigationRail(
                 } else {
                     null
                 },
+                colors = NavigationRailItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
             )
         }
     }
@@ -240,6 +328,7 @@ private fun FlightsTab(
     container: AppContainer,
     initialFlightId: Long? = null,
     onOpenJourney: () -> Unit = {},
+    swipeFlights: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -270,6 +359,7 @@ private fun FlightsTab(
 
     var addOpen by rememberSaveable { mutableStateOf(false) }
     var ticketFlightId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var boardAirportCode by rememberSaveable { mutableStateOf<String?>(null) }
 
     val navigator = rememberListDetailPaneScaffoldNavigator<Long>()
     val selectedId = navigator.currentDestination?.contentKey
@@ -342,6 +432,7 @@ private fun FlightsTab(
                             null
                         },
                         showHero = navigator.scaffoldDirective.maxHorizontalPartitions == 1,
+                        swipeEnabled = swipeFlights,
                     )
                 }
             },
@@ -400,6 +491,7 @@ private fun FlightsTab(
                                     }
                                 },
                                 onShowTicket = { flight?.let { ticketFlightId = it.id } },
+                                onOpenBoard = { boardAirportCode = it },
                                 onShareItinerary = { f ->
                                     container.ics.shareText(
                                         container.ics.itineraryText(f, detailSettings),
@@ -463,6 +555,14 @@ private fun FlightsTab(
         )
     }
 
+    boardAirportCode?.let { code ->
+        FlightBoardDialog(
+            container = container,
+            initialCode = code,
+            onDismiss = { boardAirportCode = null },
+        )
+    }
+
     val ticketFlight = flights.firstOrNull { it.id == ticketFlightId }
     if (ticketFlight != null) {
         val detailsVm: DetailsViewModel = viewModel(
@@ -522,6 +622,21 @@ private fun StatsTab(container: AppContainer) {
 }
 
 @Composable
+private fun WalletTab(container: AppContainer) {
+    val viewModel: WalletViewModel = viewModel(
+        factory = remember(container) {
+            WalletViewModel.Factory(container.wallet)
+        },
+    )
+    val cards by viewModel.cards.collectAsStateWithLifecycle()
+    WalletScreen(
+        cards = cards,
+        onAddCard = viewModel::add,
+        onDeleteCard = viewModel::delete,
+    )
+}
+
+@Composable
 private fun SettingsTab(container: AppContainer) {
     val viewModel: SettingsViewModel = viewModel(
         factory = remember(container) {
@@ -572,6 +687,7 @@ private fun SettingsTab(container: AppContainer) {
         onSet24Hour = viewModel::setUse24Hour,
         onSetTemperature = viewModel::setTemperatureUnit,
         onSetDateOrder = viewModel::setDateOrder,
+        onSetNavigationMode = viewModel::setNavigationMode,
         onSetIncludeTickets = viewModel::setIncludeTickets,
         onTestConnection = viewModel::testConnection,
         onRefreshNow = viewModel::refreshNow,

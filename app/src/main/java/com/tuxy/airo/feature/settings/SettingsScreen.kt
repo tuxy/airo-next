@@ -92,6 +92,7 @@ import com.tuxy.airo.R
 import com.tuxy.airo.core.time.AiroTime
 import com.tuxy.airo.data.remote.ApiProvider
 import com.tuxy.airo.data.prefs.DateOrder
+import com.tuxy.airo.data.prefs.NavigationMode
 import com.tuxy.airo.data.prefs.RefreshMode
 import com.tuxy.airo.data.prefs.Settings
 import com.tuxy.airo.data.prefs.TemperatureUnit
@@ -132,6 +133,7 @@ fun SettingsScreen(
     onSet24Hour: (Boolean) -> Unit,
     onSetTemperature: (TemperatureUnit) -> Unit,
     onSetDateOrder: (DateOrder) -> Unit,
+    onSetNavigationMode: (NavigationMode) -> Unit,
     onSetIncludeTickets: (Boolean) -> Unit,
     onTestConnection: () -> Unit,
     onRefreshNow: () -> Unit,
@@ -586,6 +588,38 @@ fun SettingsScreen(
                                     if (it == 0) TemperatureUnit.Celsius else TemperatureUnit.Fahrenheit,
                                 )
                             },
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            stringResource(R.string.navigation_mode),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        SegmentedTabs(
+                            options = listOf(
+                                stringResource(R.string.navigation_sections),
+                                stringResource(R.string.navigation_flights),
+                                stringResource(R.string.navigation_tabs),
+                            ),
+                            selectedIndex = when (settings.navigationMode) {
+                                NavigationMode.Sections -> 0
+                                NavigationMode.Flights -> 1
+                                NavigationMode.Tabs -> 2
+                            },
+                            onSelect = {
+                                onSetNavigationMode(
+                                    when (it) {
+                                        1 -> NavigationMode.Flights
+                                        2 -> NavigationMode.Tabs
+                                        else -> NavigationMode.Sections
+                                    },
+                                )
+                            },
+                        )
+                        Text(
+                            text = stringResource(R.string.navigation_mode_note),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline,
                         )
                     }
                 }

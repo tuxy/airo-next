@@ -2,6 +2,7 @@ package com.tuxy.airo.core
 
 import com.tuxy.airo.core.model.CabinClass
 import com.tuxy.airo.core.model.CarbonEstimator
+import com.tuxy.airo.core.model.CarbonImpact
 import com.tuxy.airo.core.model.JetLagPlanner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,6 +26,13 @@ class CarbonJetLagTest {
         val short = CarbonEstimator.estimateKg(1_000.0)
         val medium = CarbonEstimator.estimateKg(2_000.0)
         assertTrue(short / 1_000.0 > medium / 2_000.0)
+    }
+
+    @Test
+    fun `impact bands are simple and monotonic`() {
+        assertEquals(CarbonImpact.Low, CarbonEstimator.impact(120.0))
+        assertEquals(CarbonImpact.Medium, CarbonEstimator.impact(400.0))
+        assertEquals(CarbonImpact.High, CarbonEstimator.impact(1151.9))
     }
 
     @Test

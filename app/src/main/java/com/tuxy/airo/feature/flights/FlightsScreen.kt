@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -44,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -83,6 +86,7 @@ import kotlin.math.roundToInt
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.launch
 
 @Composable
 fun FlightsScreen(
@@ -96,9 +100,9 @@ fun FlightsScreen(
     modifier: Modifier = Modifier,
     selectedFlightId: Long? = null,
     showHero: Boolean = true,
+    swipeEnabled: Boolean = true,
     now: Instant = rememberNowForFlights(),
 ) {
-    var tab by rememberSaveable { mutableStateOf(0) }
     var searchActive by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
 
@@ -108,17 +112,149 @@ fun FlightsScreen(
     val past = remember(flights, now) {
         flights.filter { !it.isUpcoming(now) }.sortedByDescending { it.effectiveArrival }
     }
-
+    val pagerState = rememberPagerState(pageCount = { 2 })
+    val scope = rememberCoroutineScope()
+    val page = pagerState.currentPage
     val journeyStats = remember(flights) { TravelStatsCalculator.calculate(flights) }
 
-    val heroFlight = if (showHero && tab == 0 && query.isBlank()) {
-        JourneyGrouper.group(upcoming).firstOrNull()?.flights?.singleOrNull()
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            AiroTopBar(
+                title = stringResource(R.string.my_flights),
+                subtitle = when {
+                    page == 0 && upcoming.isEmpty() -> stringResource(R.string.no_upcoming_flights)
+                    page == 1 && past.isEmpty() -> stringResource(R.string.no_past_flights)
+                    else -> {
+                        val count = if (page == 0) upcoming.size else past.size
+                        pluralStringResource(R.plurals.plural_flights, count, count)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { searchActive = !searchActive }) {
+                        Icon(
+                            if (searchActive) Icons.Filled.Clear else Icons.Filled.Search,
+                            contentDescription = stringResource(R.string.search_flights),
+                        )
+                    }
+                    IconButton(onClick = onRefresh, enabled = !isRefreshing) {
+                        if (isRefreshing) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Icon(
+                                Icons.Filled.Refresh,
+                                contentDescription = stringResource(R.string.cd_refresh),
+                            )
+                        }
+                    }
+                },
+            )
+
+            AnimatedVisibility(visible = searchActive) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 4.dp),
+                    placeholder = { Text(stringResource(R.string.search_flights_hint)) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    trailingIcon = if (query.isNotBlank()) {
+                        {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(
+                                    Icons.Filled.Clear,
+                                    contentDescription = stringResource(R.string.cd_close),
+                                )
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                    singleLine = true,
+                    shape = CircleShape,
+                    keyboardOptions = KeyboardOptions.Default,
+                    keyboardActions = KeyboardActions(onSearch = { searchActive = false }),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    ),
+                )
+            }
+
+            SegmentedTabs(
+                options = listOf(
+                    stringResource(R.string.upcoming),
+                    stringResource(R.string.past),
+                ),
+                selectedIndex = page,
+                onSelect = { index ->
+                    scope.launch { pagerState.animateScrollToPage(index) }
+                },
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+            )
+
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.weight(1f),
+                beyondViewportPageCount = 1,
+                userScrollEnabled = swipeEnabled,
+            ) { pageIndex ->
+                FlightsPage(
+                    pageIndex = pageIndex,
+                    source = if (pageIndex == 0) upcoming else past,
+                    query = query,
+                    showHero = showHero && pageIndex == 0,
+                    isRefreshing = isRefreshing,
+                    onRefresh = onRefresh,
+                    onSelect = onSelect,
+                    onAdd = onAdd,
+                    onOpenJourney = onOpenJourney,
+                    selectedFlightId = selectedFlightId,
+                    settings = settings,
+                    now = now,
+                    journeyStats = journeyStats,
+                )
+            }
+        }
+
+        ExtendedFloatingActionButton(
+            onClick = onAdd,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(20.dp),
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+            text = { Text(stringResource(R.string.add_flight)) },
+        )
+    }
+}
+
+@Composable
+private fun FlightsPage(
+    pageIndex: Int,
+    source: List<Flight>,
+    query: String,
+    showHero: Boolean,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
+    onSelect: (Flight) -> Unit,
+    onAdd: () -> Unit,
+    onOpenJourney: () -> Unit,
+    selectedFlightId: Long?,
+    settings: Settings,
+    now: Instant,
+    journeyStats: com.tuxy.airo.core.model.TravelStats,
+) {
+    val heroFlight = if (showHero && query.isBlank()) {
+        JourneyGrouper.group(source).firstOrNull()?.flights?.singleOrNull()
     } else {
         null
     }
-
-    val filtered = remember(flights, tab, query, heroFlight) {
-        val source = if (tab == 0) upcoming else past
+    val filtered = remember(source, query, heroFlight) {
         val withoutHero = if (heroFlight != null) {
             source.filter { it.id != heroFlight.id }
         } else {
@@ -138,258 +274,155 @@ fun FlightsScreen(
             }
         }
     }
-
-    val groups: List<Pair<LocalDate, List<Journey>>> = remember(filtered, tab) {
+    val groups: List<Pair<LocalDate, List<Journey>>> = remember(filtered, pageIndex) {
         JourneyGrouper.group(filtered)
             .groupBy { it.first.departureDate }
-            .toSortedMap(if (tab == 0) compareBy { it } else compareByDescending { it })
+            .toSortedMap(if (pageIndex == 0) compareBy { it } else compareByDescending { it })
             .map { (date, journeys) -> date to journeys.sortedBy { it.departure } }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        PullToRefreshBox(
-            isRefreshing = isRefreshing,
-            onRefresh = onRefresh,
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        LazyColumn(
+            contentPadding = PaddingValues(bottom = 104.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            LazyColumn(
-                contentPadding = PaddingValues(bottom = 104.dp),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                item("header") {
-                    AiroTopBar(
-                        title = stringResource(R.string.my_flights),
-                        subtitle = if (tab == 0) {
-                            if (upcoming.isEmpty()) {
-                                stringResource(R.string.no_upcoming_flights)
-                            } else {
-                                pluralStringResource(
-                                    R.plurals.plural_flights,
-                                    upcoming.size,
-                                    upcoming.size,
-                                )
-                            }
-                        } else {
-                            if (past.isEmpty()) {
-                                stringResource(R.string.no_past_flights)
-                            } else {
-                                pluralStringResource(
-                                    R.plurals.plural_flights,
-                                    past.size,
-                                    past.size,
-                                )
-                            }
-                        },
-                        actions = {
-                            IconButton(onClick = { searchActive = !searchActive }) {
-                                Icon(
-                                    if (searchActive) Icons.Filled.Clear else Icons.Filled.Search,
-                                    contentDescription = stringResource(R.string.search_flights),
-                                )
-                            }
-                            IconButton(onClick = onRefresh, enabled = !isRefreshing) {
-                                if (isRefreshing) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
-                                        strokeWidth = 2.dp,
-                                    )
-                                } else {
-                                    Icon(
-                                        Icons.Filled.Refresh,
-                                        contentDescription = stringResource(R.string.cd_refresh),
-                                    )
-                                }
-                            }
-                        },
+            if (heroFlight != null && query.isBlank()) {
+                item("hero") {
+                    NextFlightHero(
+                        flight = heroFlight,
+                        settings = settings,
+                        now = now,
+                        onClick = { onSelect(heroFlight) },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                     )
                 }
+            }
 
-                if (searchActive) {
-                    item("search") {
-                        OutlinedTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 4.dp),
-                            placeholder = { Text(stringResource(R.string.search_flights_hint)) },
-                            leadingIcon = {
-                                Icon(Icons.Filled.Search, contentDescription = null)
-                            },
-                            trailingIcon = if (query.isNotBlank()) {
-                                {
-                                    IconButton(onClick = { query = "" }) {
-                                        Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.cd_close))
-                                    }
-                                }
-                            } else {
-                                null
-                            },
-                            singleLine = true,
-                            shape = CircleShape,
-                            keyboardOptions = KeyboardOptions.Default,
-                            keyboardActions = KeyboardActions(onSearch = { searchActive = false }),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
-                        )
-                    }
-                }
-
-                item("tabs") {
-                    SegmentedTabs(
-                        options = listOf(stringResource(R.string.upcoming), stringResource(R.string.past)),
-                        selectedIndex = tab,
-                        onSelect = { tab = it },
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+            if (query.isNotBlank()) {
+                item("resultCount") {
+                    Text(
+                        text = pluralStringResource(
+                            R.plurals.plural_flights,
+                            filtered.size,
+                            filtered.size,
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp),
                     )
                 }
+            }
 
-                if (showHero && tab == 0 && query.isBlank() && upcoming.isNotEmpty()) {
-                    item("hero") {
-                        val next = upcoming.first()
-                        NextFlightHero(
-                            flight = next,
-                            settings = settings,
-                            now = now,
-                            onClick = { onSelect(next) },
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            if (groups.isEmpty()) {
+                if (heroFlight == null) {
+                    item("empty") {
+                        FlightsEmptyState(
+                            isPast = pageIndex == 1,
+                            onAdd = onAdd,
+                            modifier = Modifier.fillParentMaxHeight(0.55f),
                         )
                     }
                 }
-
-                if (query.isNotBlank()) {
-                    item("resultCount") {
-                        Text(
-                            text = pluralStringResource(
-                                R.plurals.plural_flights,
-                                filtered.size,
-                                filtered.size,
-                            ),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp),
-                        )
+            } else {
+                groups.forEach { (date, journeys) ->
+                    val flightCount = journeys.sumOf { it.flights.size }
+                    item(key = "date-${date}") {
+                        DateHeader(date = date, count = flightCount, now = now)
                     }
-                }
-
-                if (groups.isEmpty()) {
-                    if (heroFlight == null) {
-                        item("empty") {
-                            FlightsEmptyState(
-                                isPast = tab == 1,
-                                onAdd = onAdd,
-                                modifier = Modifier.fillParentMaxHeight(0.55f),
-                            )
-                        }
-                    }
-                } else {
-                    groups.forEach { (date, journeys) ->
-                        val flightCount = journeys.sumOf { it.flights.size }
-                        item(key = "date-${date}") {
-                            DateHeader(date = date, count = flightCount, now = now)
-                        }
-                        journeys.forEach { journey ->
-                            journey.flights.forEachIndexed { index, flight ->
-                                item(key = "flight-${flight.id}") {
-                                    Column {
-                                        if (index > 0) {
-                                            LayoverChip(
-                                                layover = journey.layovers[index - 1],
-                                                modifier = Modifier.padding(
-                                                    start = 34.dp,
-                                                    top = 2.dp,
-                                                ),
-                                            )
-                                        }
-                                        FlightCard(
-                                            flight = flight,
-                                            settings = settings,
-                                            now = now,
-                                            selected = flight.id == selectedFlightId,
-                                            onClick = { onSelect(flight) },
+                    journeys.forEach { journey ->
+                        journey.flights.forEachIndexed { index, flight ->
+                            item(key = "flight-${flight.id}") {
+                                Column {
+                                    if (index > 0) {
+                                        LayoverChip(
+                                            layover = journey.layovers[index - 1],
                                             modifier = Modifier.padding(
-                                                horizontal = 16.dp,
-                                                vertical = 5.dp,
+                                                start = 34.dp,
+                                                top = 2.dp,
                                             ),
                                         )
                                     }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (heroFlight != null && groups.isEmpty()) {
-                    item("onlyFlight") {
-                        Text(
-                            text = stringResource(R.string.no_other_flights),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline,
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
-                        )
-                    }
-                }
-
-                if (!journeyStats.isEmpty) {
-                    item("journeyTeaser") {
-                        AiroCard(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            onClick = onOpenJourney,
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    Icons.Filled.Public,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        text = stringResource(R.string.journey_so_far),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    Text(
-                                        text = pluralStringResource(
-                                            R.plurals.plural_flights,
-                                            journeyStats.flights,
-                                            journeyStats.flights,
-                                        ) + " · " + stringResource(
-                                            R.string.km,
-                                            java.text.NumberFormat.getIntegerInstance()
-                                                .format(journeyStats.distanceKm.roundToInt()),
+                                    FlightCard(
+                                        flight = flight,
+                                        settings = settings,
+                                        now = now,
+                                        selected = flight.id == selectedFlightId,
+                                        onClick = { onSelect(flight) },
+                                        modifier = Modifier.padding(
+                                            horizontal = 16.dp,
+                                            vertical = 5.dp,
                                         ),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                Icon(
-                                    Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.secondary,
-                                )
                             }
                         }
                     }
                 }
             }
-        }
 
-        ExtendedFloatingActionButton(
-            onClick = onAdd,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(20.dp),
-            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            text = { Text(stringResource(R.string.add_flight)) },
-        )
+            if (heroFlight != null && groups.isEmpty()) {
+                item("onlyFlight") {
+                    Text(
+                        text = stringResource(R.string.no_other_flights),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
+                    )
+                }
+            }
+
+            if (pageIndex == 0 && !journeyStats.isEmpty) {
+                item("journeyTeaser") {
+                    AiroCard(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        onClick = onOpenJourney,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.Filled.Public,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.journey_so_far),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = pluralStringResource(
+                                        R.plurals.plural_flights,
+                                        journeyStats.flights,
+                                        journeyStats.flights,
+                                    ) + " · " + stringResource(
+                                        R.string.km,
+                                        java.text.NumberFormat.getIntegerInstance()
+                                            .format(journeyStats.distanceKm.roundToInt()),
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -33,6 +33,8 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.AirplaneTicket
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.FlightTakeoff
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Luggage
 import androidx.compose.material.icons.outlined.MeetingRoom
@@ -110,6 +112,7 @@ fun FlightDetailsScreen(
     onShareItinerary: (Flight) -> Unit,
     onShareCalendar: (Flight) -> Unit,
     onCopyItinerary: (Flight) -> Unit,
+    onOpenBoard: (String) -> Unit = {},
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -198,7 +201,7 @@ fun FlightDetailsScreen(
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.copy_itinerary)) },
                             leadingIcon = {
-                                Icon(Icons.Outlined.Info, contentDescription = null)
+                                Icon(Icons.Outlined.ContentCopy, contentDescription = null)
                             },
                             onClick = {
                                 menuOpen = false
@@ -213,6 +216,16 @@ fun FlightDetailsScreen(
                             onClick = {
                                 menuOpen = false
                                 onShareCalendar(flight)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.airport_board)) },
+                            leadingIcon = {
+                                Icon(Icons.Outlined.FlightTakeoff, contentDescription = null)
+                            },
+                            onClick = {
+                                menuOpen = false
+                                onOpenBoard(flight.origin.iata)
                             },
                         )
                         HorizontalDivider()
@@ -768,15 +781,34 @@ private fun AircraftCard(flight: Flight) {
     val aircraft = flight.aircraft ?: return
     AiroCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column {
-            if (aircraft.hasPhoto) {
-                AsyncImage(
-                    model = aircraft.photoUrl,
-                    contentDescription = stringResource(R.string.aircraft),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f),
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.surfaceContainerHighest,
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                            ),
+                        ),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Filled.Flight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                    modifier = Modifier.size(64.dp),
                 )
+                if (aircraft.hasPhoto) {
+                    AsyncImage(
+                        model = aircraft.photoUrl,
+                        contentDescription = stringResource(R.string.aircraft),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
             Column(Modifier.padding(16.dp)) {
                 Text(
@@ -870,6 +902,7 @@ private fun JourneyContextCard(flight: Flight, settings: Settings) {
         distance,
         flight.boardingPass?.cabin ?: CabinClass.Economy,
     )
+    val carbonImpact = CarbonEstimator.impact(carbon)
     val jetLag = JetLagPlanner.plan(
         originOffsetSeconds = flight.origin.offsetAt(flight.effectiveDeparture),
         destinationOffsetSeconds = flight.destination.offsetAt(flight.effectiveArrival),
@@ -892,16 +925,25 @@ private fun JourneyContextCard(flight: Flight, settings: Settings) {
                 Spacer(Modifier.weight(1f))
                 Text(
                     stringResource(R.string.carbon_kg, carbon.toString()),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
+                Spacer(Modifier.width(6.dp))
+                StatusPill(
+                    text = stringResource(
+                        when (carbonImpact) {
+                            com.tuxy.airo.core.model.CarbonImpact.Low -> R.string.impact_low
+                            com.tuxy.airo.core.model.CarbonImpact.Medium -> R.string.impact_medium
+                            com.tuxy.airo.core.model.CarbonImpact.High -> R.string.impact_high
+                        },
+                    ),
+                    tone = when (carbonImpact) {
+                        com.tuxy.airo.core.model.CarbonImpact.Low -> com.tuxy.airo.ui.components.StatusTone.Positive
+                        com.tuxy.airo.core.model.CarbonImpact.Medium -> com.tuxy.airo.ui.components.StatusTone.Warning
+                        com.tuxy.airo.core.model.CarbonImpact.High -> com.tuxy.airo.ui.components.StatusTone.Critical
+                    },
+                )
             }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.carbon_note),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 12.dp),
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),

@@ -9,6 +9,7 @@ import com.tuxy.airo.data.local.AiroDatabase
 import com.tuxy.airo.data.local.LegacyImporter
 import com.tuxy.airo.data.prefs.SettingsRepository
 import com.tuxy.airo.data.remote.FlightApi
+import com.tuxy.airo.data.wallet.WalletRepository
 import com.tuxy.airo.data.weather.WeatherRepository
 import com.tuxy.airo.domain.FlightRepository
 
@@ -22,6 +23,7 @@ class AppContainer(context: Context) {
     val database: AiroDatabase = AiroDatabase.get(appContext)
     val flightDao = database.flightDao()
     val weatherDao = database.weatherDao()
+    val walletDao = database.walletDao()
 
     val settings = SettingsRepository(appContext)
     val airportDirectory = com.tuxy.airo.data.airport.AirportDirectory(appContext.assets)
@@ -30,7 +32,8 @@ class AppContainer(context: Context) {
     val legacyImporter = LegacyImporter(appContext, flightDao, airportDirectory)
     val weather = WeatherRepository(appContext, weatherDao)
     val ics = IcsExporter(appContext)
-    val demoSeeder = DemoSeeder(flightDao)
+    val wallet = WalletRepository(walletDao)
+    val demoSeeder = DemoSeeder(flightDao, walletDao)
 
     val backup = BackupManager(appContext, database, flightDao, reminders)
 

@@ -34,6 +34,19 @@ object CarbonEstimator {
     }
 
     fun roundedKg(value: Double): Int = value.roundToInt()
+
+    /** A deliberately simple, transparent band for the estimate. */
+    fun impact(kg: Double): CarbonImpact = when {
+        kg < 150.0 -> CarbonImpact.Low
+        kg < 600.0 -> CarbonImpact.Medium
+        else -> CarbonImpact.High
+    }
+}
+
+enum class CarbonImpact {
+    Low,
+    Medium,
+    High,
 }
 
 /**

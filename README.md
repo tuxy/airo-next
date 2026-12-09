@@ -12,6 +12,7 @@ capabilities.
 <p align="center">
   <img src="docs/screenshots/phone-home.png" width="260" alt="Phone home" />
   <img src="docs/screenshots/phone-details.png" width="260" alt="Phone details" />
+  <img src="docs/screenshots/wallet.png" width="260" alt="Wallet carousel" />
   <img src="docs/screenshots/journey.png" width="260" alt="Journey journal" />
   <img src="docs/screenshots/tablet-expanded.png" width="430" alt="Tablet two-pane layout" />
 </p>
@@ -20,6 +21,12 @@ capabilities.
   <img src="docs/screenshots/light-theme.png" width="260" alt="Light theme" />
   <img src="docs/screenshots/foldable-inner.png" width="240" alt="Foldable inner screen" />
   <img src="docs/screenshots/foldable-half.png" width="420" alt="Half-screen foldable layout" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/phone-past.png" width="260" alt="Past flights page" />
+  <img src="docs/screenshots/wallet-card.png" width="260" alt="Wallet card detail" />
+  <img src="docs/screenshots/airport-board.png" width="260" alt="Airport board preview" />
 </p>
 
 ## What is new
@@ -31,6 +38,9 @@ capabilities.
 | **Offline airport intelligence** | 7,918 IATA airports bundled from open data, with coordinates, city and Olson time zone. No network needed for airport context. |
 | **METAR weather** | Current conditions for both airports from aviationweather.gov (public domain), cached in Room. Tap a card for the observation time, dew point, pressure and raw METAR. |
 | **Journey journal** | Flights flown, distance, time in air, countries, airports, airlines, favourite routes and a transparent CO₂e estimate. A compact teaser on the flights list opens it. |
+| **Wallet carousel** | Scan or enter loyalty cards, memberships and other codes; pull the vertical stack up/down, enlarge, copy or delete. The format is inferred while typing or scanning, and the form adapts its labels to the card type. Local Room storage only. |
+| **Swipeable sections** | By default, swipe between Flights, Journey, Wallet and Settings; Upcoming/Past stay as a segmented control. A temporary setting can move the swipe to Upcoming/Past or turn it off. |
+| **Airport board preview** | Departures/arrivals for any airport, opened from a flight. The cached `/board/{iata}` AiroAPI contract is proposed in the docs. |
 | **Body-clock plan** | A calm, deterministic jet-lag suggestion based on the actual time-zone shift. |
 | **Calendar & sharing** | Export any flight (or all flights) as standards-compliant `.ics`, or share/copy a plain-text itinerary. |
 | **Legacy import** | Reads the previous Airo Room database and imports flights and boarding passes into the new schema. |
@@ -42,7 +52,7 @@ capabilities.
   the past and eight months ahead.
 - Public AiroAPI, self-hosted AiroAPI, or a direct AeroDataBox/RapidAPI key.
 - Automatic refresh with notification support.
-- Upcoming/past flights, date grouping, connection grouping and layover chips.
+- Swipeable root sections (temporary setting to test section swipe, flight swipe or tabs only), date grouping, connection grouping and layover chips.
 - Route map with great-circle path, antimeridian handling and live aircraft
   marker (MapLibre + OpenFreeMap/OpenStreetMap), using a palette-matched map
   style and amber airport markers.
@@ -207,7 +217,7 @@ for the full dependency and data-source list.
 
 ## Verification
 
-- 30 JVM unit tests: time/zone parsing, phases, progress, BCBP parsing, legacy
+- 31 JVM unit tests: time/zone parsing, phases, progress, BCBP parsing, carbon bands, legacy
   change grouping, stats, CO₂e, jet lag, refresh cadence, JSON backup round-trip.
 - `lintDebug` passes with zero errors.
 - `assembleDebug` and `assembleRelease` (R8 + resource shrinking), including a

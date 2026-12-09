@@ -4,6 +4,8 @@ import com.tuxy.airo.core.model.BarcodeFormat
 import com.tuxy.airo.core.model.FlightStatus
 import com.tuxy.airo.data.local.FlightDao
 import com.tuxy.airo.data.local.FlightEntity
+import com.tuxy.airo.data.local.WalletDao
+import com.tuxy.airo.data.local.WalletEntity
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -14,7 +16,10 @@ import java.time.ZoneId
  * checks on real window sizes. It is never invoked in a normal launch and does
  * nothing in release builds.
  */
-class DemoSeeder(private val dao: FlightDao) {
+class DemoSeeder(
+    private val dao: FlightDao,
+    private val walletDao: WalletDao,
+) {
 
     suspend fun seed() {
         val now = Instant.now()
@@ -66,6 +71,29 @@ class DemoSeeder(private val dao: FlightDao) {
                     ticketFormat = BarcodeFormat.Aztec.name,
                     createdAtUtc = now.toEpochMilli(),
                     lastRefreshedUtc = now.toEpochMilli(),
+                ),
+            )
+        }
+
+        if (walletDao.count() == 0) {
+            walletDao.insert(
+                WalletEntity(
+                    type = "Loyalty",
+                    title = "KrisFlyer",
+                    subtitle = "Singapore Airlines · 8881 234 567",
+                    code = "KRISFLYER:8881234567",
+                    format = "QrCode",
+                    createdAtUtc = now.toEpochMilli(),
+                ),
+            )
+            walletDao.insert(
+                WalletEntity(
+                    type = "Membership",
+                    title = "Priority Pass",
+                    subtitle = "Lounge access · 1234 5678",
+                    code = "PP-12345678",
+                    format = "Code128",
+                    createdAtUtc = now.toEpochMilli() - 1,
                 ),
             )
         }
