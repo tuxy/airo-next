@@ -22,9 +22,6 @@ enum class TemperatureUnit { Celsius, Fahrenheit }
 enum class DateOrder { System, DayMonthYear, MonthDayYear }
 enum class RefreshMode { Adaptive, Fixed }
 
-/** Temporary experiment switch: where horizontal paging is enabled. */
-enum class NavigationMode { Sections, Flights, Tabs }
-
 data class Settings(
     val provider: ApiProvider = ApiProvider.Public,
     val selfHostedUrl: String = BuildConfig.DEFAULT_API_BASE_URL,
@@ -44,7 +41,6 @@ data class Settings(
     val use24Hour: Boolean = false,
     val temperatureUnit: TemperatureUnit = TemperatureUnit.Celsius,
     val dateOrder: DateOrder = DateOrder.System,
-    val navigationMode: NavigationMode = NavigationMode.Sections,
     val includeTicketsInBackup: Boolean = false,
     val legacyImportHandled: Boolean = false,
     val recentFlights: List<String> = emptyList(),
@@ -94,7 +90,6 @@ class SettingsRepository(context: Context) {
         val use24Hour = booleanPreferencesKey("use_24h")
         val temperatureUnit = stringPreferencesKey("temperature_unit")
         val dateOrder = stringPreferencesKey("date_order")
-        val navigationMode = stringPreferencesKey("navigation_mode")
 
         val includeTickets = booleanPreferencesKey("backup_tickets")
         val legacyImportHandled = booleanPreferencesKey("legacy_import_handled")
@@ -136,11 +131,6 @@ class SettingsRepository(context: Context) {
                 "dmy" -> DateOrder.DayMonthYear
                 "mdy" -> DateOrder.MonthDayYear
                 else -> DateOrder.System
-            },
-            navigationMode = when (prefs[Keys.navigationMode]) {
-                "flights" -> NavigationMode.Flights
-                "tabs" -> NavigationMode.Tabs
-                else -> NavigationMode.Sections
             },
             includeTicketsInBackup = prefs[Keys.includeTickets] ?: false,
             legacyImportHandled = prefs[Keys.legacyImportHandled] ?: false,
@@ -217,15 +207,6 @@ class SettingsRepository(context: Context) {
             DateOrder.System -> "system"
             DateOrder.DayMonthYear -> "dmy"
             DateOrder.MonthDayYear -> "mdy"
-        },
-    )
-
-    suspend fun setNavigationMode(value: NavigationMode) = edit(
-        Keys.navigationMode,
-        when (value) {
-            NavigationMode.Sections -> "sections"
-            NavigationMode.Flights -> "flights"
-            NavigationMode.Tabs -> "tabs"
         },
     )
 

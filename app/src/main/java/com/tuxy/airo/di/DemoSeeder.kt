@@ -84,6 +84,7 @@ class DemoSeeder(
                     code = "KRISFLYER:8881234567",
                     format = "QrCode",
                     createdAtUtc = now.toEpochMilli(),
+                    sortOrder = 0,
                 ),
             )
             walletDao.insert(
@@ -94,6 +95,7 @@ class DemoSeeder(
                     code = "PP-12345678",
                     format = "Code128",
                     createdAtUtc = now.toEpochMilli() - 1,
+                    sortOrder = 1,
                 ),
             )
         }

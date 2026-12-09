@@ -92,7 +92,6 @@ import com.tuxy.airo.R
 import com.tuxy.airo.core.time.AiroTime
 import com.tuxy.airo.data.remote.ApiProvider
 import com.tuxy.airo.data.prefs.DateOrder
-import com.tuxy.airo.data.prefs.NavigationMode
 import com.tuxy.airo.data.prefs.RefreshMode
 import com.tuxy.airo.data.prefs.Settings
 import com.tuxy.airo.data.prefs.TemperatureUnit
@@ -133,7 +132,6 @@ fun SettingsScreen(
     onSet24Hour: (Boolean) -> Unit,
     onSetTemperature: (TemperatureUnit) -> Unit,
     onSetDateOrder: (DateOrder) -> Unit,
-    onSetNavigationMode: (NavigationMode) -> Unit,
     onSetIncludeTickets: (Boolean) -> Unit,
     onTestConnection: () -> Unit,
     onRefreshNow: () -> Unit,
@@ -589,38 +587,6 @@ fun SettingsScreen(
                                 )
                             },
                         )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            stringResource(R.string.navigation_mode),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        SegmentedTabs(
-                            options = listOf(
-                                stringResource(R.string.navigation_sections),
-                                stringResource(R.string.navigation_flights),
-                                stringResource(R.string.navigation_tabs),
-                            ),
-                            selectedIndex = when (settings.navigationMode) {
-                                NavigationMode.Sections -> 0
-                                NavigationMode.Flights -> 1
-                                NavigationMode.Tabs -> 2
-                            },
-                            onSelect = {
-                                onSetNavigationMode(
-                                    when (it) {
-                                        1 -> NavigationMode.Flights
-                                        2 -> NavigationMode.Tabs
-                                        else -> NavigationMode.Sections
-                                    },
-                                )
-                            },
-                        )
-                        Text(
-                            text = stringResource(R.string.navigation_mode_note),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.outline,
-                        )
                     }
                 }
 
@@ -682,13 +648,22 @@ fun SettingsScreen(
                                 )
                             }
                         }
-                        Text(
-                            text = stringResource(R.string.cache_size_value, cacheCount),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        TextButton(onClick = onClearWeather) {
-                            Text(stringResource(R.string.clear_cache))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.cache_size_value, cacheCount),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                onClick = onClearWeather,
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                            ) {
+                                Text(stringResource(R.string.clear_cache))
+                            }
                         }
                     }
                 }
@@ -699,14 +674,32 @@ fun SettingsScreen(
                         icon = Icons.Filled.Info,
                     ) {
                         DiagnosticRow(
-                            label = stringResource(R.string.version, ""),
+                            label = stringResource(R.string.version_label),
                             value = BuildConfig.VERSION_NAME,
                         )
+                        Spacer(Modifier.height(6.dp))
                         Text(
-                            stringResource(R.string.data_sources_desc),
-                            style = MaterialTheme.typography.bodySmall,
+                            text = stringResource(R.string.sources),
+                            style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        DiagnosticRow(
+                            label = stringResource(R.string.source_flight_data),
+                            value = "AeroDataBox / AiroAPI",
+                        )
+                        DiagnosticRow(
+                            label = stringResource(R.string.source_airports),
+                            value = "OurAirports",
+                        )
+                        DiagnosticRow(
+                            label = stringResource(R.string.source_weather),
+                            value = "aviationweather.gov",
+                        )
+                        DiagnosticRow(
+                            label = stringResource(R.string.source_maps),
+                            value = "OpenFreeMap · OSM",
+                        )
+                        Spacer(Modifier.height(4.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
                                 onClick = {
@@ -733,11 +726,6 @@ fun SettingsScreen(
                                 },
                             ) { Text(stringResource(R.string.licenses)) }
                         }
-                        Text(
-                            text = "No analytics. No ads. No trackers.",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
                     }
                 }
             }
@@ -836,9 +824,8 @@ private fun SettingSwitch(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
             .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 4.dp),
+            .padding(vertical = 4.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -849,7 +836,11 @@ private fun SettingSwitch(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(checked = checked, onCheckedChange = null)
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            modifier = Modifier.padding(start = 8.dp, end = 2.dp),
+        )
     }
 }
 

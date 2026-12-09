@@ -3,6 +3,7 @@ package com.tuxy.airo.feature.flights
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
@@ -46,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -54,7 +57,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -97,14 +104,28 @@ fun FlightsScreen(
     onSelect: (Flight) -> Unit,
     onAdd: () -> Unit,
     onOpenJourney: () -> Unit,
+    onDeleteFlight: (Flight) -> Unit,
     modifier: Modifier = Modifier,
     selectedFlightId: Long? = null,
     showHero: Boolean = true,
-    swipeEnabled: Boolean = true,
     now: Instant = rememberNowForFlights(),
 ) {
     var searchActive by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    var actionFlight by remember { mutableStateOf<Flight?>(null) }
+    val searchFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+
+    LaunchedEffect(searchActive) {
+        if (searchActive) {
+            searchFocus.requestFocus()
+            keyboard?.show()
+        } else {
+            focusManager.clearFocus()
+            keyboard?.hide()
+        }
+    }
 
     val upcoming = remember(flights, now) {
         flights.filter { it.isUpcoming(now) }.sortedBy { it.effectiveDeparture }
@@ -115,42 +136,75 @@ fun FlightsScreen(
     val pagerState = rememberPagerState(pageCount = { 2 })
     val scope = rememberCoroutineScope()
     val page = pagerState.currentPage
+    LaunchedEffect(flights) {
+        if (actionFlight != null && flights.none { it.id == actionFlight?.id }) {
+            actionFlight = null
+        }
+    }
     val journeyStats = remember(flights) { TravelStatsCalculator.calculate(flights) }
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            AiroTopBar(
-                title = stringResource(R.string.my_flights),
-                subtitle = when {
-                    page == 0 && upcoming.isEmpty() -> stringResource(R.string.no_upcoming_flights)
-                    page == 1 && past.isEmpty() -> stringResource(R.string.no_past_flights)
-                    else -> {
-                        val count = if (page == 0) upcoming.size else past.size
-                        pluralStringResource(R.plurals.plural_flights, count, count)
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { searchActive = !searchActive }) {
-                        Icon(
-                            if (searchActive) Icons.Filled.Clear else Icons.Filled.Search,
-                            contentDescription = stringResource(R.string.search_flights),
-                        )
-                    }
-                    IconButton(onClick = onRefresh, enabled = !isRefreshing) {
-                        if (isRefreshing) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
+            if (actionFlight != null) {
+                AiroTopBar(
+                    title = actionFlight!!.callSign,
+                    subtitle = stringResource(R.string.selected_flight),
+                    actions = {
+                        IconButton(
+                            onClick = {
+                                val target = actionFlight ?: return@IconButton
+                                actionFlight = null
+                                onDeleteFlight(target)
+                            },
+                        ) {
                             Icon(
-                                Icons.Filled.Refresh,
-                                contentDescription = stringResource(R.string.cd_refresh),
+                                Icons.Filled.Delete,
+                                contentDescription = stringResource(R.string.delete),
+                                tint = MaterialTheme.colorScheme.error,
                             )
                         }
-                    }
-                },
-            )
+                        IconButton(onClick = { actionFlight = null }) {
+                            Icon(
+                                Icons.Filled.Clear,
+                                contentDescription = stringResource(R.string.cd_close),
+                            )
+                        }
+                    },
+                )
+            } else {
+                AiroTopBar(
+                    title = stringResource(R.string.my_flights),
+                    subtitle = when {
+                        page == 0 && upcoming.isEmpty() -> stringResource(R.string.no_upcoming_flights)
+                        page == 1 && past.isEmpty() -> stringResource(R.string.no_past_flights)
+                        else -> {
+                            val count = if (page == 0) upcoming.size else past.size
+                            pluralStringResource(R.plurals.plural_flights, count, count)
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { searchActive = !searchActive }) {
+                            Icon(
+                                if (searchActive) Icons.Filled.Clear else Icons.Filled.Search,
+                                contentDescription = stringResource(R.string.search_flights),
+                            )
+                        }
+                        IconButton(onClick = onRefresh, enabled = !isRefreshing) {
+                            if (isRefreshing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Filled.Refresh,
+                                    contentDescription = stringResource(R.string.cd_refresh),
+                                )
+                            }
+                        }
+                    },
+                )
+            }
 
             AnimatedVisibility(visible = searchActive) {
                 OutlinedTextField(
@@ -158,7 +212,8 @@ fun FlightsScreen(
                     onValueChange = { query = it },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 4.dp),
+                        .padding(horizontal = 20.dp, vertical = 4.dp)
+                        .focusRequester(searchFocus),
                     placeholder = { Text(stringResource(R.string.search_flights_hint)) },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = if (query.isNotBlank()) {
@@ -200,7 +255,7 @@ fun FlightsScreen(
                 state = pagerState,
                 modifier = Modifier.weight(1f),
                 beyondViewportPageCount = 1,
-                userScrollEnabled = swipeEnabled,
+                userScrollEnabled = false,
             ) { pageIndex ->
                 FlightsPage(
                     pageIndex = pageIndex,
@@ -212,6 +267,7 @@ fun FlightsScreen(
                     onSelect = onSelect,
                     onAdd = onAdd,
                     onOpenJourney = onOpenJourney,
+                    onLongPress = { actionFlight = it },
                     selectedFlightId = selectedFlightId,
                     settings = settings,
                     now = now,
@@ -244,6 +300,7 @@ private fun FlightsPage(
     onSelect: (Flight) -> Unit,
     onAdd: () -> Unit,
     onOpenJourney: () -> Unit,
+    onLongPress: (Flight) -> Unit,
     selectedFlightId: Long?,
     settings: Settings,
     now: Instant,
@@ -297,6 +354,7 @@ private fun FlightsPage(
                         settings = settings,
                         now = now,
                         onClick = { onSelect(heroFlight) },
+                        onLongClick = { onLongPress(heroFlight) },
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                     )
                 }
@@ -352,6 +410,7 @@ private fun FlightsPage(
                                         now = now,
                                         selected = flight.id == selectedFlightId,
                                         onClick = { onSelect(flight) },
+                                        onLongClick = { onLongPress(flight) },
                                         modifier = Modifier.padding(
                                             horizontal = 16.dp,
                                             vertical = 5.dp,
@@ -471,6 +530,7 @@ fun FlightCard(
     now: Instant,
     selected: Boolean,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val phase = flight.phase(now)
@@ -483,6 +543,7 @@ fun FlightCard(
             MaterialTheme.colorScheme.surfaceContainerLow
         },
         onClick = onClick,
+        onLongClick = onLongClick,
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -694,6 +755,7 @@ fun NextFlightHero(
     settings: Settings,
     now: Instant,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val primaryContainer = MaterialTheme.colorScheme.primaryContainer
@@ -706,7 +768,7 @@ fun NextFlightHero(
         modifier = modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.extraLarge)
-            .clickable(onClick = onClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         shape = MaterialTheme.shapes.extraLarge,
         color = Color.Transparent,
     ) {
@@ -832,12 +894,7 @@ private fun FlightsEmptyState(
         },
         modifier = modifier,
         icon = {
-            Icon(
-                Icons.Filled.Flight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(54.dp),
-            )
+            com.tuxy.airo.ui.components.AiroLogo(size = 56.dp)
         },
         action = null,
     )

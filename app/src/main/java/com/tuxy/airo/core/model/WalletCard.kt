@@ -41,4 +41,5 @@ data class WalletCard(
     val code: String,
     val format: WalletCodeFormat = WalletCodeFormat.QrCode,
     val createdAtUtc: Long = System.currentTimeMillis(),
+    val sortOrder: Int = 0,
 )

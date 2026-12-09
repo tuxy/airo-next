@@ -15,6 +15,7 @@ data class WalletEntity(
     val code: String,
     val format: String,
     val createdAtUtc: Long,
+    val sortOrder: Int,
 ) {
     fun toDomain(): WalletCard = WalletCard(
         id = id,
@@ -24,6 +25,7 @@ data class WalletEntity(
         code = code,
         format = WalletCodeFormat.fromName(format),
         createdAtUtc = createdAtUtc,
+        sortOrder = sortOrder,
     )
 
     companion object {
@@ -35,6 +37,7 @@ data class WalletEntity(
             code = card.code,
             format = card.format.name,
             createdAtUtc = card.createdAtUtc,
+            sortOrder = card.sortOrder,
         )
     }
 }

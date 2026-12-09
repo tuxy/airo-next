@@ -98,9 +98,8 @@ are beside it.
 
 ### Flights
 
-By default, the four sections are one horizontal pager, synchronised with the
-bottom bar/rail. The temporary Navigation setting can move the swipe gesture to
-Upcoming/Past or disable it; Upcoming/Past remain a segmented control by default.
+The four sections are one horizontal pager, synchronised with the bottom
+bar/rail. Upcoming/Past remain a segmented control with a sliding pill.
 
 A single hero answers “what is next?”: route, local times, countdown, status and
 progress. The list below is grouped by origin-local date. The hero flight is not
@@ -157,8 +156,8 @@ short-pull stack of tonal cards. The previous/next card sits just behind the
 current one, its edge visible above or below; dragging pulls the next card into
 focus. Each card has a barcode preview and page dots. Tapping opens a
 paper-white code surface for scanning at a till. The carousel is deliberately
-the only playful gesture in the app; the rest stays quiet. Adding is one sheet:
-scan or type, pick a type and symbology, save.
+the only playful gesture in the app; the rest stays quiet. Adding is one sheet: pick a type, scan or paste
+the code, name the program, save.
 
 ### Airport board (preview)
 

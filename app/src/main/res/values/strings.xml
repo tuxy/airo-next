@@ -161,7 +161,7 @@
     <string name="view_boarding_pass">View boarding pass</string>
     <string name="add_boarding_pass">Add boarding pass</string>
     <string name="no_boarding_pass">No boarding pass stored</string>
-    <string name="carbon_estimate">Carbon estimate</string>
+    <string name="carbon_estimate">Carbon impact</string>
     <string name="carbon_kg">%1$s kg CO₂e</string>
     <string name="carbon_note">Economy-class estimate from great-circle distance. Not for offsetting; actual emissions vary by aircraft, load and routing.</string>
     <string name="jet_lag">Body clock</string>
@@ -504,9 +504,18 @@
     <string name="wallet_other_name">Card name</string>
     <string name="wallet_other_desc">Description (optional)</string>
     <string name="wallet_detected_format">Detected %1$s</string>
-    <string name="navigation_mode">Navigation (temporary)</string>
-    <string name="navigation_sections">Swipe sections</string>
-    <string name="navigation_flights">Swipe flights</string>
-    <string name="navigation_tabs">Tabs only</string>
-    <string name="navigation_mode_note">Swipe sections moves between Flights, Journey, Wallet and Settings. Swipe flights keeps section tabs and pages Upcoming/Past. Tabs only disables horizontal paging.</string>
+    <string name="version_label">Version</string>
+    <string name="sources">Sources</string>
+    <string name="source_flight_data">Flight data</string>
+    <string name="source_airports">Airport data</string>
+    <string name="source_weather">Weather</string>
+    <string name="source_maps">Maps</string>
+    <string name="airport_board_subtitle">%1$s departures &amp; arrivals</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="selected_flight">Selected flight</string>
+    <string name="selected_card">Selected card</string>
+    <string name="airo_logo">Airo</string>
+    <string name="wallet_program_name">Program name</string>
+    <string name="wallet_name">Name</string>
 </resources>

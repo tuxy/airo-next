@@ -361,25 +361,6 @@ private fun SearchStep(
         ),
     )
 
-    if (query.isBlank()) {
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = "Try",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(6.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("SQ 318", "VN 780", "QF 1", "BA 15").forEach { example ->
-                InputChip(
-                    selected = false,
-                    onClick = { onQueryChange(example) },
-                    label = { Text(example) },
-                )
-            }
-        }
-    }
-
     if (recent.isNotEmpty() && query.isBlank()) {
         Spacer(Modifier.height(18.dp))
         Text(

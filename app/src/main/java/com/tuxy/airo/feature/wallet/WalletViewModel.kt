@@ -44,6 +44,10 @@ class WalletViewModel(private val repository: WalletRepository) : ViewModel() {
         viewModelScope.launch { repository.delete(id) }
     }
 
+    fun move(id: Long, delta: Int) {
+        viewModelScope.launch { repository.move(cards.value, id, delta) }
+    }
+
     class Factory(private val repository: WalletRepository) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =

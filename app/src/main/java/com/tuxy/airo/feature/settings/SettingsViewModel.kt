@@ -11,7 +11,6 @@ import com.tuxy.airo.data.ics.IcsExporter
 import com.tuxy.airo.data.local.LegacyImporter
 import com.tuxy.airo.data.remote.ApiProvider
 import com.tuxy.airo.data.prefs.DateOrder
-import com.tuxy.airo.data.prefs.NavigationMode
 import com.tuxy.airo.data.prefs.RefreshMode
 import com.tuxy.airo.data.prefs.Settings
 import com.tuxy.airo.data.prefs.SettingsRepository
@@ -125,8 +124,6 @@ class SettingsViewModel(
     fun setTemperatureUnit(unit: TemperatureUnit) = edit { it.setTemperatureUnit(unit) }
 
     fun setDateOrder(order: DateOrder) = edit { it.setDateOrder(order) }
-
-    fun setNavigationMode(mode: NavigationMode) = edit { it.setNavigationMode(mode) }
 
     fun setIncludeTickets(enabled: Boolean) = edit { it.setIncludeTicketsInBackup(enabled) }
 

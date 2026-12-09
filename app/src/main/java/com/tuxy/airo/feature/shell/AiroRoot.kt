@@ -3,10 +3,6 @@ package com.tuxy.airo.feature.shell
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -70,11 +66,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tuxy.airo.R
 import com.tuxy.airo.core.model.Flight
 import com.tuxy.airo.data.prefs.Settings
-import com.tuxy.airo.data.prefs.NavigationMode
 import com.tuxy.airo.data.prefs.ThemeMode
 import com.tuxy.airo.di.AppContainer
 import com.tuxy.airo.feature.add.AddFlightDialog
-import com.tuxy.airo.feature.board.FlightBoardDialog
+import com.tuxy.airo.feature.board.FlightBoardScreen
 import com.tuxy.airo.feature.add.AddFlightState
 import com.tuxy.airo.feature.add.AddFlightViewModel
 import com.tuxy.airo.feature.details.DetailsNotice
@@ -92,6 +87,7 @@ import com.tuxy.airo.feature.stats.StatsViewModel
 import com.tuxy.airo.feature.ticket.TicketDialog
 import com.tuxy.airo.ui.components.EmptyState
 import com.tuxy.airo.ui.theme.AiroTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private enum class RootTab(val labelRes: Int) {
@@ -121,28 +117,16 @@ fun AiroRoot(container: AppContainer, initialFlightId: Long? = null) {
             val compact = maxWidth < 600.dp
             val expanded = maxWidth >= 840.dp
             var tab by rememberSaveable { mutableStateOf(0) }
-            val navMode = settings.navigationMode
-            val sectionsSwipe = navMode == NavigationMode.Sections
-            val flightsSwipe = navMode == NavigationMode.Flights
             val rootPager = rememberPagerState(pageCount = { RootTab.entries.size })
             val rootScope = rememberCoroutineScope()
 
             fun selectTab(index: Int) {
                 tab = index
-                if (sectionsSwipe) {
-                    rootScope.launch { rootPager.animateScrollToPage(index) }
-                }
+                rootScope.launch { rootPager.animateScrollToPage(index) }
             }
 
-            LaunchedEffect(rootPager.currentPage, sectionsSwipe) {
-                if (sectionsSwipe && tab != rootPager.currentPage) {
-                    tab = rootPager.currentPage
-                }
-            }
-            LaunchedEffect(sectionsSwipe) {
-                if (sectionsSwipe && rootPager.currentPage != tab) {
-                    rootPager.scrollToPage(tab)
-                }
+            LaunchedEffect(rootPager.currentPage) {
+                if (tab != rootPager.currentPage) tab = rootPager.currentPage
             }
 
             Scaffold(
@@ -192,34 +176,17 @@ fun AiroRoot(container: AppContainer, initialFlightId: Long? = null) {
                         )
                     }
                     Box(Modifier.fillMaxSize()) {
-                        if (sectionsSwipe) {
-                            HorizontalPager(
-                                state = rootPager,
-                                modifier = Modifier.fillMaxSize(),
-                                beyondViewportPageCount = 1,
-                            ) { index ->
-                                RootContent(
-                                    tab = RootTab.entries[index],
-                                    container = container,
-                                    initialFlightId = initialFlightId,
-                                    flightsSwipe = flightsSwipe,
-                                    onOpenJourney = { selectTab(1) },
-                                )
-                            }
-                        } else {
-                            AnimatedContent(
-                                targetState = tab,
-                                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                                label = "rootTab",
-                            ) { current ->
-                                RootContent(
-                                    tab = RootTab.entries[current],
-                                    container = container,
-                                    initialFlightId = initialFlightId,
-                                    flightsSwipe = flightsSwipe,
-                                    onOpenJourney = { selectTab(1) },
-                                )
-                            }
+                        HorizontalPager(
+                            state = rootPager,
+                            modifier = Modifier.fillMaxSize(),
+                            beyondViewportPageCount = 1,
+                        ) { index ->
+                            RootContent(
+                                tab = RootTab.entries[index],
+                                container = container,
+                                initialFlightId = initialFlightId,
+                                onOpenJourney = { selectTab(1) },
+                            )
                         }
                     }
                 }
@@ -233,7 +200,6 @@ private fun RootContent(
     tab: RootTab,
     container: AppContainer,
     initialFlightId: Long?,
-    flightsSwipe: Boolean,
     onOpenJourney: () -> Unit,
 ) {
     when (tab) {
@@ -241,7 +207,6 @@ private fun RootContent(
             container = container,
             initialFlightId = initialFlightId,
             onOpenJourney = onOpenJourney,
-            swipeFlights = flightsSwipe,
         )
         RootTab.Journey -> CenteredContent { StatsTab(container) }
         RootTab.Wallet -> CenteredContent { WalletTab(container) }
@@ -281,10 +246,9 @@ private fun AiroNavigationRail(
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.padding(vertical = 12.dp),
             ) {
-                Icon(
-                    Icons.Filled.Flight,
-                    contentDescription = null,
-                    modifier = Modifier.padding(10.dp),
+                com.tuxy.airo.ui.components.AiroLogo(
+                    modifier = Modifier.padding(8.dp),
+                    size = 32.dp,
                 )
             }
         },
@@ -328,7 +292,6 @@ private fun FlightsTab(
     container: AppContainer,
     initialFlightId: Long? = null,
     onOpenJourney: () -> Unit = {},
-    swipeFlights: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -374,8 +337,17 @@ private fun FlightsTab(
         }
     }
     val canNavigateBack = navigator.canNavigateBack()
+    var lastDetailId by rememberSaveable { mutableStateOf<Long?>(null) }
     BackHandler(canNavigateBack) {
         scope.launch { navigator.navigateBack() }
+    }
+    LaunchedEffect(navigator.currentDestination) {
+        if (navigator.currentDestination?.contentKey != null) {
+            lastDetailId = navigator.currentDestination?.contentKey
+        } else if (navigator.scaffoldDirective.maxHorizontalPartitions == 1) {
+            delay(320)
+            lastDetailId = null
+        }
     }
 
     val notificationsPermission = rememberLauncherForActivityResult(
@@ -422,6 +394,13 @@ private fun FlightsTab(
                         },
                         onAdd = { addOpen = true },
                         onOpenJourney = onOpenJourney,
+                        onDeleteFlight = { target ->
+                            flightsViewModel.delete(target) {
+                                if (navigator.currentDestination?.contentKey == target.id) {
+                                    scope.launch { navigator.navigateBack() }
+                                }
+                            }
+                        },
                         selectedFlightId = selectedId ?: if (
                             navigator.scaffoldDirective.maxHorizontalPartitions > 1
                         ) {
@@ -432,7 +411,6 @@ private fun FlightsTab(
                             null
                         },
                         showHero = navigator.scaffoldDirective.maxHorizontalPartitions == 1,
-                        swipeEnabled = swipeFlights,
                     )
                 }
             },
@@ -445,7 +423,9 @@ private fun FlightsTab(
                     } else {
                         null
                     }
-                    val currentId = navigator.currentDestination?.contentKey ?: fallbackId
+                    val currentId = navigator.currentDestination?.contentKey
+                        ?: fallbackId
+                        ?: lastDetailId
                     if (currentId == null) {
                         DetailPlaceholder()
                     } else {
@@ -556,7 +536,7 @@ private fun FlightsTab(
     }
 
     boardAirportCode?.let { code ->
-        FlightBoardDialog(
+        FlightBoardScreen(
             container = container,
             initialCode = code,
             onDismiss = { boardAirportCode = null },
@@ -593,12 +573,7 @@ private fun DetailPlaceholder() {
         body = stringResource(R.string.no_flight_selected_body),
         modifier = Modifier.fillMaxSize(),
         icon = {
-            Icon(
-                Icons.Filled.Flight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(48.dp),
-            )
+            com.tuxy.airo.ui.components.AiroLogo(size = 56.dp)
         },
     )
 }
@@ -633,6 +608,7 @@ private fun WalletTab(container: AppContainer) {
         cards = cards,
         onAddCard = viewModel::add,
         onDeleteCard = viewModel::delete,
+        onMoveCard = viewModel::move,
     )
 }
 
@@ -687,7 +663,6 @@ private fun SettingsTab(container: AppContainer) {
         onSet24Hour = viewModel::setUse24Hour,
         onSetTemperature = viewModel::setTemperatureUnit,
         onSetDateOrder = viewModel::setDateOrder,
-        onSetNavigationMode = viewModel::setNavigationMode,
         onSetIncludeTickets = viewModel::setIncludeTickets,
         onTestConnection = viewModel::testConnection,
         onRefreshNow = viewModel::refreshNow,

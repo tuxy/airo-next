@@ -38,8 +38,8 @@ capabilities.
 | **Offline airport intelligence** | 7,918 IATA airports bundled from open data, with coordinates, city and Olson time zone. No network needed for airport context. |
 | **METAR weather** | Current conditions for both airports from aviationweather.gov (public domain), cached in Room. Tap a card for the observation time, dew point, pressure and raw METAR. |
 | **Journey journal** | Flights flown, distance, time in air, countries, airports, airlines, favourite routes and a transparent CO₂e estimate. A compact teaser on the flights list opens it. |
-| **Wallet carousel** | Scan or enter loyalty cards, memberships and other codes; pull the vertical stack up/down, enlarge, copy or delete. The format is inferred while typing or scanning, and the form adapts its labels to the card type. Local Room storage only. |
-| **Swipeable sections** | By default, swipe between Flights, Journey, Wallet and Settings; Upcoming/Past stay as a segmented control. A temporary setting can move the swipe to Upcoming/Past or turn it off. |
+| **Wallet carousel** | Scan or enter a program name and code; pull the vertical stack up/down, enlarge, copy or delete. The barcode format is inferred automatically. Local Room storage only. |
+| **Swipeable sections** | Swipe between Flights, Journey, Wallet and Settings; Upcoming/Past stay as a segmented control. |
 | **Airport board preview** | Departures/arrivals for any airport, opened from a flight. The cached `/board/{iata}` AiroAPI contract is proposed in the docs. |
 | **Body-clock plan** | A calm, deterministic jet-lag suggestion based on the actual time-zone shift. |
 | **Calendar & sharing** | Export any flight (or all flights) as standards-compliant `.ics`, or share/copy a plain-text itinerary. |
@@ -52,7 +52,7 @@ capabilities.
   the past and eight months ahead.
 - Public AiroAPI, self-hosted AiroAPI, or a direct AeroDataBox/RapidAPI key.
 - Automatic refresh with notification support.
-- Swipeable root sections (temporary setting to test section swipe, flight swipe or tabs only), date grouping, connection grouping and layover chips.
+- Swipeable root sections, date grouping, connection grouping and layover chips.
 - Route map with great-circle path, antimeridian handling and live aircraft
   marker (MapLibre + OpenFreeMap/OpenStreetMap), using a palette-matched map
   style and amber airport markers.

@@ -2,6 +2,8 @@ package com.tuxy.airo.feature.details
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -218,16 +219,6 @@ fun FlightDetailsScreen(
                                 onShareCalendar(flight)
                             },
                         )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.airport_board)) },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.FlightTakeoff, contentDescription = null)
-                            },
-                            onClick = {
-                                menuOpen = false
-                                onOpenBoard(flight.origin.iata)
-                            },
-                        )
                         HorizontalDivider()
                         DropdownMenuItem(
                             text = {
@@ -258,19 +249,16 @@ fun FlightDetailsScreen(
             onRefresh = onRefresh,
             modifier = Modifier.fillMaxSize(),
         ) {
-            LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp),
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxSize(),
             ) {
-                item("hero") {
                     DetailHero(flight, settings, now)
-                }
-                item("next") {
                     NextActionCard(flight, settings, now)
-                }
                 if (flight.hasCoordinates) {
-                    item("map") {
                         AiroCard(
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                         ) {
@@ -282,10 +270,8 @@ fun FlightDetailsScreen(
                                     .clip(MaterialTheme.shapes.large),
                             )
                         }
-                    }
                 }
                 if (weather.origin != null || weather.destination != null || weather.loading) {
-                    item("weatherTitle") {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 Icons.Outlined.Cloud,
@@ -299,8 +285,6 @@ fun FlightDetailsScreen(
                                 style = MaterialTheme.typography.titleMedium,
                             )
                         }
-                    }
-                    item("weather") {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             WeatherCard(
                                 airport = flight.origin,
@@ -325,25 +309,49 @@ fun FlightDetailsScreen(
                                 },
                             )
                         }
-                    }
                 }
-                item("board") {
                     FlightBoardCard(flight, settings)
-                }
-                if (flight.aircraft != null) {
-                    item("aircraft") {
-                        AircraftCard(flight)
+                    AiroCard(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        onClick = { onOpenBoard(flight.origin.iata) },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.Outlined.FlightTakeoff,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.airport_board),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.airport_board_subtitle,
+                                        flight.origin.iata,
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.outline,
+                            )
+                        }
                     }
+                if (flight.aircraft != null) {
+                        AircraftCard(flight)
                 }
-                item("ticket") {
                     BoardingPassCard(flight, onShowTicket)
-                }
-                item("context") {
                     JourneyContextCard(flight, settings)
-                }
-                item("footer") {
                     DetailFooter(flight, settings)
-                }
             }
         }
     }
@@ -646,12 +654,7 @@ private fun FlightBoardCard(flight: Flight, settings: Settings) {
                     extraValue = flight.checkInDesk,
                     modifier = Modifier.weight(1f),
                 )
-                Box(
-                    Modifier
-                        .width(1.dp)
-                        .height(158.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                )
+                Spacer(Modifier.width(24.dp))
                 BoardSide(
                     label = stringResource(R.string.arrival),
                     airport = flight.destination,
@@ -923,12 +926,6 @@ private fun JourneyContextCard(flight: Flight, settings: Settings) {
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Spacer(Modifier.weight(1f))
-                Text(
-                    stringResource(R.string.carbon_kg, carbon.toString()),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(Modifier.width(6.dp))
                 StatusPill(
                     text = stringResource(
                         when (carbonImpact) {
@@ -944,6 +941,12 @@ private fun JourneyContextCard(flight: Flight, settings: Settings) {
                     },
                 )
             }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.carbon_kg, carbon.toString()),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 12.dp),
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),

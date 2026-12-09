@@ -12,7 +12,7 @@
 | AeroDataBox direct / RapidAPI | Provider + endpoint + key; RapidAPI headers detected | ✅ |
 | Automatic refresh | Adaptive WorkManager chain | ✅ |
 | Notification on refresh changes | Per-flight grouped change notifications | ✅ |
-| Upcoming / past tabs | Segmented tabs by default; the temporary navigation setting can page them horizontally | ✅ |
+| Upcoming / past tabs | Segmented tabs with a sliding indicator | ✅ |
 | Grouping by date | Origin-local date headers (Today/Tomorrow/date) | ✅ |
 | Flight grouping / layovers | `JourneyGrouper` groups connecting legs across dates; layover chips flag short/impossible connections | ✅ |
 | Route map and progress | MapLibre, great-circle, antimeridian-safe, live marker; palette-matched custom light/dark styles | ✅ |
@@ -96,15 +96,14 @@ over 2–5 nights. General travel guidance, explicitly not medical advice.
 Loyalty cards, memberships and other barcode-backed cards live in a local Room
 table (`wallet_cards`, schema v2). Cards can be scanned with ZXing or entered
 manually, then pulled up/down in a vertical short-stack carousel, opened
-full-screen, copied or deleted. The form starts with the card type, changes its
-labels accordingly (loyalty program/airline, membership/organization, card/
-description), and infers the barcode format from the scanned or typed content
-while still allowing an override. Formats: QR, Code 128, Aztec, PDF417 and Data
+full-screen, copied or deleted. The form is deliberately short: card type, one
+program/membership name, and the barcode content (typed or scanned). The format
+is inferred automatically. Formats: QR, Code 128, Aztec, PDF417 and Data
 Matrix. Nothing leaves the device and no account is required.
 
 ### 8. Airport board preview
 
-A departure/arrival board for an airport, opened from a flight's overflow menu.
+A departure/arrival board for an airport, opened from an Airport board section in flight details. It is a dedicated full-screen view.
 It supports departures/arrivals, 6- or 12-hour windows, airport-code entry,
 scheduled vs revised times, status, gate/terminal and aircraft. It uses the
 existing AiroAPI FIDS proxy today; a cached `/board/{iata}` contract for

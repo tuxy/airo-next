@@ -1,13 +1,17 @@
 package com.tuxy.airo.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -49,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -95,13 +100,23 @@ fun AiroCard(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     content: @Composable () -> Unit,
 ) {
     Surface(
         modifier = modifier
             .clip(MaterialTheme.shapes.large)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(
+                if (onClick != null || onLongClick != null) {
+                    Modifier.combinedClickable(
+                        onClick = { onClick?.invoke() },
+                        onLongClick = onLongClick,
+                    )
+                } else {
+                    Modifier
+                },
+            ),
         shape = MaterialTheme.shapes.large,
         color = color,
         tonalElevation = 1.dp,
@@ -109,6 +124,18 @@ fun AiroCard(
     ) {
         Box(Modifier.padding(contentPadding)) { content() }
     }
+}
+
+@Composable
+fun AiroLogo(
+    modifier: Modifier = Modifier,
+    size: androidx.compose.ui.unit.Dp = 40.dp,
+) {
+    Image(
+        painter = painterResource(R.drawable.ic_airo_logo),
+        contentDescription = stringResource(R.string.airo_logo),
+        modifier = modifier.size(size),
+    )
 }
 
 @Composable
@@ -255,45 +282,59 @@ fun SegmentedTabs(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        options.forEachIndexed { index, label ->
-            val selected = index == selectedIndex
-            val background by animateColorAsState(
-                if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
-                label = "tabBackground",
+        val count = options.size.coerceAtLeast(1)
+        val spacing = 4.dp
+        val itemWidth = (maxWidth - spacing * (count - 1)) / count
+        val indicatorOffset by animateDpAsState(
+            targetValue = itemWidth * selectedIndex + spacing * selectedIndex,
+            label = "segmentedIndicator",
+        )
+
+        Row(Modifier.fillMaxWidth()) {
+            Box(
+                Modifier
+                    .offset(x = indicatorOffset)
+                    .width(itemWidth)
+                    .height(38.dp)
+                    .shadow(1.dp, CircleShape)
+                    .background(MaterialTheme.colorScheme.surface, CircleShape),
             )
-            val content by animateColorAsState(
-                if (selected) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                label = "tabContent",
-            )
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(CircleShape)
-                    .clickable { onSelect(index) },
-                color = background,
-                contentColor = content,
-                shape = CircleShape,
-                shadowElevation = if (selected) 1.dp else 0.dp,
-            ) {
-                Text(
-                    text = label,
-                    modifier = Modifier.padding(vertical = 9.dp),
-                    style = MaterialTheme.typography.labelLarge,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
+            Spacer(Modifier.width(0.dp))
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(spacing),
+        ) {
+            options.forEachIndexed { index, label ->
+                val selected = index == selectedIndex
+                val content by animateColorAsState(
+                    if (selected) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    label = "segmentedContent",
                 )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(38.dp)
+                        .clip(CircleShape)
+                        .clickable { onSelect(index) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = content,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
@@ -316,8 +357,8 @@ fun AirlineMark(
             SubcomposeAsyncImage(
                 model = "https://raw.githubusercontent.com/Jxck-S/airline-logos/main/radarbox_logos/${airline.icao}.png",
                 contentDescription = stringResource(R.string.cd_airline_logo),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().padding(6.dp),
                 loading = {},
                 error = {
                     Text(

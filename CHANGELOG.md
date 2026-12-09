@@ -24,19 +24,27 @@ the repository and the local `dist/` builds.
 - Notification deep link into the affected flight.
 - Local flight search and a journey teaser on the flights list.
 - Wallet vertical short-pull carousel for loyalty cards, memberships and other
-  barcodes, with scanning, inferred formats, type-aware labels, full-screen
-  codes and local Room storage.
-- Swipeable section pager (Flights / Journey / Wallet / Settings) with a
-  temporary navigation-mode setting. Upcoming/Past return to segmented tabs by
-  default; the setting can page them or disable swipe entirely.
+  barcodes, with scanning, inferred formats, a single program-name field,
+  full-screen codes and local Room storage.
+- Swipeable section pager (Flights / Journey / Wallet / Settings). Upcoming/Past
+  return to segmented tabs.
 - Airport departures/arrivals board preview, plus an AiroAPI caching proposal.
 - Aircraft card placeholder so the section is complete when no photo exists.
 - Carbon impact index (Low/Medium/High) next to the estimate; the long caveat
   paragraph was removed to keep the card calm.
-- Navigation mode experiment: swipe sections (default), swipe flights, or tabs
-  only, selectable in Settings → Appearance.
 - Copy-itinerary now uses the two-plate copy icon.
 - Unified FAB and navigation accent; wallet carousel peeks are no longer clipped.
+- Wallet add form reduced to type + program name + scanned/typed code, with
+  automatic format inference and no duplicate add buttons.
+- Long-press actions now appear in the top bar for flights and wallet cards;
+  wallet cards can be moved or deleted, flights can be deleted.
+- Flight details: airport board is a full section, the separator is gone, the
+  route map stays composed while scrolling, and gesture-back keeps the detail
+  alive through its exit animation.
+- Search opens focused with the keyboard; airline marks are inset inside their
+  circle; the same Airo logo is used by the launcher, rail and empty states.
+- Settings clean-up: no clipped switch, aligned weather-cache row, simplified
+  About sources, and removed navigation experiment.
 
 ### Changed
 

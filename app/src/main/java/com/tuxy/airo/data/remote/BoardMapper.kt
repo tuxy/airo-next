@@ -17,7 +17,11 @@ object BoardMapper {
         val rows = when (direction) {
             BoardDirection.Departures -> dto.departures
             BoardDirection.Arrivals -> dto.arrivals
-        }.orEmpty()
+        }.orEmpty().filterNot {
+            // A codeshare is the same metal as its operating flight; listing
+            // both makes the board noisy and duplicates status/gate.
+            it.codeshareStatus.equals("IsCodeshared", ignoreCase = true)
+        }
 
         return com.tuxy.airo.core.model.AirportBoard(
             airportIata = airportIata,

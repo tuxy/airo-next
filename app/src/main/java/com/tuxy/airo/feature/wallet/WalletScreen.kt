@@ -2,6 +2,7 @@ package com.tuxy.airo.feature.wallet
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
@@ -100,29 +103,64 @@ fun WalletScreen(
         format: WalletCodeFormat,
     ) -> Unit,
     onDeleteCard: (Long) -> Unit,
+    onMoveCard: (Long, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var addOpen by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf<WalletCard?>(null) }
+    var actionsCard by remember { mutableStateOf<WalletCard?>(null) }
+    val actionIndex = actionsCard?.let { card -> cards.indexOfFirst { it.id == card.id } } ?: -1
 
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            AiroTopBar(
-                title = stringResource(R.string.wallet),
-                subtitle = if (cards.isEmpty()) {
-                    stringResource(R.string.wallet_empty_short)
-                } else {
-                    pluralStringResource(R.plurals.plural_cards, cards.size, cards.size)
-                },
-                actions = {
-                    IconButton(onClick = { addOpen = true }) {
-                        Icon(
-                            Icons.Filled.Add,
-                            contentDescription = stringResource(R.string.wallet_add),
-                        )
-                    }
-                },
-            )
+            if (actionsCard != null) {
+                AiroTopBar(
+                    title = actionsCard!!.title,
+                    subtitle = stringResource(R.string.selected_card),
+                    actions = {
+                        IconButton(
+                            onClick = { onMoveCard(actionsCard!!.id, -1) },
+                            enabled = actionIndex > 0,
+                        ) {
+                            Icon(Icons.Filled.ArrowUpward, contentDescription = stringResource(R.string.move_up))
+                        }
+                        IconButton(
+                            onClick = { onMoveCard(actionsCard!!.id, 1) },
+                            enabled = actionIndex in 0 until cards.lastIndex,
+                        ) {
+                            Icon(Icons.Filled.ArrowDownward, contentDescription = stringResource(R.string.move_down))
+                        }
+                        IconButton(
+                            onClick = {
+                                val target = actionsCard ?: return@IconButton
+                                actionsCard = null
+                                onDeleteCard(target.id)
+                            },
+                        ) {
+                            Icon(
+                                Icons.Filled.Delete,
+                                contentDescription = stringResource(R.string.delete),
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                        IconButton(onClick = { actionsCard = null }) {
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = stringResource(R.string.cd_close),
+                            )
+                        }
+                    },
+                )
+            } else {
+                AiroTopBar(
+                    title = stringResource(R.string.wallet),
+                    subtitle = if (cards.isEmpty()) {
+                        stringResource(R.string.wallet_empty_short)
+                    } else {
+                        pluralStringResource(R.plurals.plural_cards, cards.size, cards.size)
+                    },
+                )
+            }
 
             if (cards.isEmpty()) {
                 EmptyState(
@@ -137,35 +175,27 @@ fun WalletScreen(
                             modifier = Modifier.size(52.dp),
                         )
                     },
-                    action = {
-                        Button(onClick = { addOpen = true }) {
-                            Icon(Icons.Outlined.QrCodeScanner, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.wallet_scan_or_add))
-                        }
-                    },
                 )
             } else {
                 WalletCarousel(
                     cards = cards,
                     onOpen = { selected = it },
+                    onLongPress = { actionsCard = it },
                     modifier = Modifier.weight(1f),
                 )
             }
         }
 
-        if (cards.isNotEmpty()) {
-            ExtendedFloatingActionButton(
-                onClick = { addOpen = true },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(20.dp),
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.wallet_add)) },
-            )
-        }
+        ExtendedFloatingActionButton(
+            onClick = { addOpen = true },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(20.dp),
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+            text = { Text(stringResource(R.string.wallet_add)) },
+        )
     }
 
     if (addOpen) {
@@ -188,12 +218,14 @@ fun WalletScreen(
             },
         )
     }
+
 }
 
 @Composable
 private fun WalletCarousel(
     cards: List<WalletCard>,
     onOpen: (WalletCard) -> Unit,
+    onLongPress: (WalletCard) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val pagerState = rememberPagerState(pageCount = { cards.size })
@@ -205,71 +237,70 @@ private fun WalletCarousel(
         }
     }
 
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(300.dp),
-            ) {
-                val previous = cards.getOrNull(pagerState.currentPage - 1)
-                val next = cards.getOrNull(pagerState.currentPage + 1)
-                if (previous != null) {
-                    WalletStackPeek(
-                        card = previous,
-                        top = true,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(horizontal = 34.dp)
-                            .fillMaxWidth()
-                            .height(258.dp)
-                            .offset(y = 18.dp),
-                    )
-                }
-                if (next != null) {
-                    WalletStackPeek(
-                        card = next,
-                        top = false,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(horizontal = 34.dp)
-                            .fillMaxWidth()
-                            .height(258.dp)
-                            .offset(y = (-18).dp),
-                    )
-                }
-                VerticalPager(
-                    state = pagerState,
-                    contentPadding = PaddingValues(0.dp),
-                    pageSpacing = 0.dp,
-                    modifier = Modifier.fillMaxSize(),
-                ) { page ->
-                    val offset = (pagerState.currentPage - page) +
-                        pagerState.currentPageOffsetFraction
-                    val scale = 1f - (offset.absoluteValue.coerceIn(0f, 1f) * 0.04f)
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        WalletCardFace(
-                            card = cards[page],
-                            onClick = { onOpen(cards[page]) },
+    Box(modifier.fillMaxSize()) {
+        VerticalPager(
+            state = pagerState,
+            contentPadding = PaddingValues(0.dp),
+            pageSpacing = 0.dp,
+            modifier = Modifier.fillMaxSize(),
+        ) { page ->
+            val offset = (pagerState.currentPage - page) +
+                pagerState.currentPageOffsetFraction
+            val scale = 1f - (offset.absoluteValue.coerceIn(0f, 1f) * 0.04f)
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp)
+                        .widthIn(max = 380.dp)
+                        .aspectRatio(1.52f),
+                ) {
+                    val previous = cards.getOrNull(page - 1)
+                    val next = cards.getOrNull(page + 1)
+                    if (previous != null) {
+                        WalletStackPeek(
+                            card = previous,
                             modifier = Modifier
-                                .padding(horizontal = 22.dp)
-                                .fillMaxWidth()
-                                .widthIn(max = 380.dp)
-                                .aspectRatio(1.52f)
-                                .graphicsLayer {
-                                    scaleX = scale
-                                    scaleY = scale
-                                    alpha = 0.72f + 0.28f * scale
-                                    translationY = offset.coerceIn(-1f, 1f) * 8f
-                                },
+                                .fillMaxSize()
+                                .offset(y = (-14).dp)
+                                .graphicsLayer { scaleX = 0.96f; scaleY = 0.96f },
+                            onClick = {
+                                scope.launch { pagerState.animateScrollToPage(page - 1) }
+                            },
                         )
                     }
+                    if (next != null) {
+                        WalletStackPeek(
+                            card = next,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .offset(y = 14.dp)
+                                .graphicsLayer { scaleX = 0.96f; scaleY = 0.96f },
+                            onClick = {
+                                scope.launch { pagerState.animateScrollToPage(page + 1) }
+                            },
+                        )
+                    }
+                    WalletCardFace(
+                        card = cards[page],
+                        onClick = { onOpen(cards[page]) },
+                        onLongClick = { onLongPress(cards[page]) },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                                alpha = 0.72f + 0.28f * scale
+                            },
+                    )
                 }
             }
         }
 
         Row(
-            modifier = Modifier.padding(top = 10.dp, bottom = 18.dp),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 84.dp),
             horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -296,12 +327,15 @@ private fun WalletCarousel(
 private fun WalletCardFace(
     card: WalletCard,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = walletGradient(card.type)
     Surface(
-        onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.combinedClickable(
+            onClick = onClick,
+            onLongClick = onLongClick,
+        ),
         shape = RoundedCornerShape(30.dp),
         color = androidx.compose.ui.graphics.Color.Transparent,
     ) {
@@ -388,22 +422,18 @@ private fun WalletCardFace(
 @Composable
 private fun WalletStackPeek(
     card: WalletCard,
-    top: Boolean,
     modifier: Modifier = Modifier,
+    onClick: () -> Unit,
 ) {
     Box(
         modifier
             .clip(RoundedCornerShape(30.dp))
             .background(
                 Brush.linearGradient(
-                    walletGradient(card.type).map { it.copy(alpha = 0.65f) },
+                    walletGradient(card.type).map { it.copy(alpha = 0.72f) },
                 ),
             )
-            .graphicsLayer {
-                scaleX = 0.95f
-                scaleY = 0.95f
-                alpha = if (top) 0.55f else 0.7f
-            },
+            .clickable(onClick = onClick),
     )
 }
 
@@ -524,12 +554,10 @@ private fun WalletAddDialog(
     onDismiss: () -> Unit,
     onSave: (WalletCardType, String, String, String, WalletCodeFormat) -> Unit,
 ) {
-    var title by rememberSaveable { mutableStateOf("") }
-    var subtitle by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
     var type by rememberSaveable { mutableStateOf(WalletCardType.Loyalty) }
     var format by rememberSaveable { mutableStateOf(WalletCodeFormat.QrCode) }
-    var formatManual by rememberSaveable { mutableStateOf(false) }
     val scanPrompt = stringResource(R.string.wallet_scan_prompt)
     val detectedLabel = stringResource(R.string.wallet_detected_format, format.label())
     val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
@@ -538,137 +566,116 @@ private fun WalletAddDialog(
             code = contents
             val scanned = WalletCodeFormat.fromName(result.formatName)
             format = if (scanned == WalletCodeFormat.Unknown) inferFormat(contents) else scanned
-            formatManual = false
         }
     }
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
     ) {
-        Surface(
+        Box(
             modifier = Modifier
-                .fillMaxWidth(0.94f)
-                .widthIn(max = 560.dp)
-                .heightIn(max = 760.dp)
-                .imePadding(),
-            shape = RoundedCornerShape(32.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                .fillMaxSize()
+                .imePadding()
+                .padding(16.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Column(
+            Surface(
                 modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(22.dp),
+                    .fillMaxWidth(0.94f)
+                    .widthIn(max = 560.dp)
+                    .heightIn(max = 760.dp),
+                shape = RoundedCornerShape(32.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(R.string.wallet_add_title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.weight(1f),
-                    )
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            Icons.Filled.Close,
-                            contentDescription = stringResource(R.string.close),
-                        )
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = stringResource(R.string.wallet_type),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                SegmentedTabs(
-                    options = WalletCardType.entries.map { it.label() },
-                    selectedIndex = WalletCardType.entries.indexOf(type),
-                    onSelect = { type = WalletCardType.entries[it] },
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-                Spacer(Modifier.height(12.dp))
-                OutlinedButton(
-                    onClick = {
-                        scanLauncher.launch(
-                            ScanOptions().apply {
-                                setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
-                                setPrompt(scanPrompt)
-                                setBeepEnabled(false)
-                                setOrientationLocked(false)
-                            },
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(22.dp),
                 ) {
-                    Icon(Icons.Outlined.QrCodeScanner, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.wallet_scan))
-                }
-                Spacer(Modifier.height(14.dp))
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text(titleLabel(type)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = subtitle,
-                    onValueChange = { subtitle = it },
-                    label = { Text(subtitleLabel(type)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = code,
-                    onValueChange = {
-                        code = it
-                        if (!formatManual) format = inferFormat(it)
-                    },
-                    label = { Text(stringResource(R.string.wallet_code_label)) },
-                    minLines = 2,
-                    maxLines = 3,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(14.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(R.string.wallet_add_title),
+                            style = MaterialTheme.typography.headlineSmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = onDismiss) {
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = stringResource(R.string.close),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
                     Text(
-                        text = stringResource(R.string.wallet_format),
+                        text = stringResource(R.string.wallet_type),
                         style = MaterialTheme.typography.labelLarge,
                     )
-                    Spacer(Modifier.width(8.dp))
-                    if (!formatManual && code.isNotBlank()) {
+                    SegmentedTabs(
+                        options = WalletCardType.entries.map { it.label() },
+                        selectedIndex = WalletCardType.entries.indexOf(type),
+                        onSelect = { type = WalletCardType.entries[it] },
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = {
+                            scanLauncher.launch(
+                                ScanOptions().apply {
+                                    setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
+                                    setPrompt(scanPrompt)
+                                    setBeepEnabled(false)
+                                    setOrientationLocked(false)
+                                },
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Outlined.QrCodeScanner, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.wallet_scan))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text(programNameLabel(type)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = code,
+                        onValueChange = {
+                            code = it
+                            format = inferFormat(it)
+                        },
+                        label = { Text(stringResource(R.string.wallet_code_label)) },
+                        minLines = 2,
+                        maxLines = 3,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (code.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = detectedLabel,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
-                }
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(top = 6.dp),
-                ) {
-                    items(WalletCodeFormat.entries.filter { it != WalletCodeFormat.Unknown }) { item ->
-                        FilterChip(
-                            selected = format == item,
-                            onClick = {
-                                format = item
-                                formatManual = true
-                            },
-                            label = { Text(item.label()) },
-                        )
+                    Spacer(Modifier.height(20.dp))
+                    Button(
+                        onClick = { onSave(type, name, "", code, format) },
+                        enabled = name.isNotBlank() && code.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.wallet_save))
                     }
+                    Spacer(Modifier.height(8.dp))
                 }
-                Spacer(Modifier.height(20.dp))
-                Button(
-                    onClick = { onSave(type, title, subtitle, code, format) },
-                    enabled = title.isNotBlank() && code.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.wallet_save))
-                }
-                Spacer(Modifier.height(8.dp))
             }
         }
     }
@@ -703,20 +710,10 @@ private fun inferFormat(content: String): WalletCodeFormat {
 }
 
 @Composable
-private fun titleLabel(type: WalletCardType): String = stringResource(
+private fun programNameLabel(type: WalletCardType): String = stringResource(
     when (type) {
-        WalletCardType.Loyalty -> R.string.wallet_loyalty_name
-        WalletCardType.Membership -> R.string.wallet_membership_name
-        WalletCardType.Other -> R.string.wallet_other_name
-    },
-)
-
-@Composable
-private fun subtitleLabel(type: WalletCardType): String = stringResource(
-    when (type) {
-        WalletCardType.Loyalty -> R.string.wallet_loyalty_airline
-        WalletCardType.Membership -> R.string.wallet_membership_org
-        WalletCardType.Other -> R.string.wallet_other_desc
+        WalletCardType.Loyalty, WalletCardType.Membership -> R.string.wallet_program_name
+        WalletCardType.Other -> R.string.wallet_name
     },
 )
 

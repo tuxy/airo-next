@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface WalletDao {
-    @Query("SELECT * FROM wallet_cards ORDER BY createdAtUtc DESC")
+    @Query("SELECT * FROM wallet_cards ORDER BY sortOrder ASC, createdAtUtc DESC")
     fun observeAll(): Flow<List<WalletEntity>>
 
     @Insert
@@ -18,4 +18,10 @@ interface WalletDao {
 
     @Query("SELECT COUNT(*) FROM wallet_cards")
     suspend fun count(): Int
+
+    @Query("SELECT MAX(sortOrder) FROM wallet_cards")
+    suspend fun maxSortOrder(): Int?
+
+    @Query("UPDATE wallet_cards SET sortOrder = :order WHERE id = :id")
+    suspend fun updateSortOrder(id: Long, order: Int)
 }
