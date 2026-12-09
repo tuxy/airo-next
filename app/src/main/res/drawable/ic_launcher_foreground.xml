@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Great-circle route -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M28,72 C43,64 56,49 76,34"
+        android:strokeColor="#66FFC98A"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.2" />
+    <!-- Origin -->
+    <path
+        android:fillColor="#FF8FB9D6"
+        android:pathData="M28,72m-3,0a3,3 0,1 0,6 0a3,3 0,1 0,-6 0" />
+    <!-- Destination sun -->
+    <path
+        android:fillColor="#FFFFB875"
+        android:pathData="M76,34m-4.5,0a4.5,4.5 0,1 0,9 0a4.5,4.5 0,1 0,-9 0" />
+    <!-- Paper plane -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M62,44 L82,30 L71,55 L64.5,47.5 Z" />
+    <path
+        android:fillColor="#CCE8F4FB"
+        android:pathData="M62,44 L71,55 L64.5,47.5 Z" />
+</vector>

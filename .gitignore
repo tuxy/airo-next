@@ -1,0 +1,17 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+app/build
+.kotlin
+local.properties
+
+# Local build outputs
+/dist/*.apk
+/dist/*.gz
+/dist/mapping.txt

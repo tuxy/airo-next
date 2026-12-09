@@ -1,0 +1,39 @@
+package com.tuxy.airo
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import com.tuxy.airo.feature.shell.AiroRoot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val container = (application as AiroApp).container
+        if (BuildConfig.DEBUG && intent.getBooleanExtra("demo", false)) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                container.demoSeeder.seed()
+                container.settings.markRefreshed()
+                container.refreshScheduler.reschedule()
+            }
+        }
+        setContent {
+            AiroRoot(container, initialFlightId = intent.getLongExtra(EXTRA_FLIGHT_ID, 0L).takeIf { it > 0 })
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.hasExtra(EXTRA_FLIGHT_ID)) recreate()
+    }
+
+    companion object {
+        const val EXTRA_FLIGHT_ID = "flight_id"
+    }
+}

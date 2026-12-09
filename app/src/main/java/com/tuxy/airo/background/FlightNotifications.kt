@@ -1,0 +1,178 @@
+package com.tuxy.airo.background
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.tuxy.airo.MainActivity
+import com.tuxy.airo.R
+import com.tuxy.airo.data.prefs.Settings
+import com.tuxy.airo.domain.FlightChange
+import com.tuxy.airo.ui.text.ChangeNarrator
+import java.time.ZonedDateTime
+
+object FlightNotifications {
+    const val CHANNEL_ALERTS = "airo_flight_alerts"
+    const val CHANNEL_CHANGES = "airo_flight_changes"
+
+    private const val REMINDER_BASE = 10_000
+    private const val CHANGE_BASE = 20_000
+    private const val CHANGE_SUMMARY_ID = 1_000_000
+    private const val GROUP_CHANGES = "airo_changes"
+
+    fun ensureChannels(context: Context) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ALERTS,
+                context.getString(R.string.notification_channel_alerts),
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = context.getString(R.string.notification_channel_alerts_desc)
+                enableVibration(true)
+            },
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_CHANGES,
+                context.getString(R.string.notification_channel_changes),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = context.getString(R.string.notification_channel_changes_desc)
+            },
+        )
+    }
+
+    fun notifyReminder(context: Context, flightId: Long, title: String, body: String) {
+        ensureChannels(context)
+        val notification = baseBuilder(context, CHANNEL_ALERTS, title, body, flightId)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setAutoCancel(true)
+            .build()
+        post(context, REMINDER_BASE + flightId.toInt(), notification)
+    }
+
+    fun notifyChanges(
+        context: Context,
+        changes: List<FlightChange>,
+        settings: Settings,
+        now: ZonedDateTime = ZonedDateTime.now(),
+    ) {
+        if (changes.isEmpty() || !settings.changeAlerts) return
+        if (settings.quietHoursEnabled && inQuietHours(settings, now)) return
+        ensureChannels(context)
+
+        if (changes.size == 1) {
+            NotificationManagerCompat.from(context).cancel(CHANGE_SUMMARY_ID)
+        }
+
+        changes.forEach { change ->
+            val body = ChangeNarrator.narrate(context, change, settings.use24Hour)
+            val notification = baseBuilder(
+                context,
+                CHANNEL_CHANGES,
+                context.getString(R.string.notification_flight_changed, change.callSign),
+                body,
+                change.flightId,
+            )
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setGroup(GROUP_CHANGES)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setAutoCancel(true)
+                .build()
+            post(context, CHANGE_BASE + change.flightId.toInt(), notification)
+        }
+
+        if (changes.size > 1) {
+            val style = NotificationCompat.InboxStyle()
+                .setBigContentTitle(context.getString(R.string.notification_changes_summary_title))
+            changes.forEach { change ->
+                style.addLine(
+                    "${change.callSign}: ${ChangeNarrator.narrate(context, change, settings.use24Hour)}",
+                )
+            }
+            val summary = baseBuilder(
+                context,
+                CHANNEL_CHANGES,
+                context.getString(R.string.notification_changes_summary_title),
+                context.getString(R.string.notification_changes_summary, changes.size),
+            )
+                .setGroup(GROUP_CHANGES)
+                .setGroupSummary(true)
+                .setStyle(style)
+                .setAutoCancel(true)
+                .build()
+            post(context, CHANGE_SUMMARY_ID, summary)
+        }
+    }
+
+    fun cancelFlight(context: Context, flightId: Long) {
+        val manager = NotificationManagerCompat.from(context)
+        manager.cancel(REMINDER_BASE + flightId.toInt())
+        manager.cancel(CHANGE_BASE + flightId.toInt())
+    }
+
+    fun cancelAll(context: Context) {
+        NotificationManagerCompat.from(context).cancelAll()
+    }
+
+    private fun inQuietHours(settings: Settings, now: ZonedDateTime): Boolean {
+        val hour = now.hour
+        val start = settings.quietStartHour
+        val end = settings.quietEndHour
+        if (start == end) return false
+        return if (start < end) hour in start until end
+        else hour >= start || hour < end
+    }
+
+    private fun baseBuilder(
+        context: Context,
+        channel: String,
+        title: String,
+        content: String,
+        flightId: Long? = null,
+    ): NotificationCompat.Builder {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            if (flightId != null && flightId > 0) {
+                putExtra(MainActivity.EXTRA_FLIGHT_ID, flightId)
+            }
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            0,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        return NotificationCompat.Builder(context, channel)
+            .setContentTitle(title)
+            .setContentText(content)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(ContextCompat.getColor(context, R.color.splash_sun))
+            .setContentIntent(pendingIntent)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setOnlyAlertOnce(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+    }
+
+    private fun post(context: Context, id: Int, notification: Notification) {
+        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) return
+        runCatching {
+            NotificationManagerCompat.from(context).notify(id, notification)
+        }
+    }
+}

@@ -1,0 +1,52 @@
+# Changelog
+
+## 2.0.0 — rewrite
+
+A complete Kotlin/Compose rewrite of Airo 1. Not a store release; versioned for
+the repository and the local `dist/` builds.
+
+### Added
+
+- Material 3 Expressive theme, adaptive phone/tablet/foldable layouts and a
+  custom Horizon palette with light, dark and true-black variants.
+- Battery-aware refresh: one self-rescheduling WorkManager chain that tightens
+  near departure and stops when nothing is upcoming.
+- Offline airport directory (7,918 IATA airports) with coordinates and time
+  zones.
+- Current METAR weather with an on-demand detail dialog and Room cache.
+- Journey journal with distance, time, countries, airports, airlines, routes,
+  yearly summaries and a transparent CO₂e estimate.
+- Jet-lag/body-clock plan.
+- `.ics` calendar export, itinerary sharing/copying.
+- Versioned JSON backup/restore and an importer for the old Airo Room database.
+- Palette-matched MapLibre styles, amber airport markers and a live aircraft
+  marker.
+- Notification deep link into the affected flight.
+- Local flight search and a journey teaser on the flights list.
+
+### Changed
+
+- Flights, boarding passes, weather and settings are separated into domain,
+  data and feature layers; DTOs, Room rows and the domain model are distinct.
+- Boarding-pass parsing follows IATA BCBP positions and infers the travel year.
+- Change notifications are structured per flight rather than refresh counts.
+- The details footer is a compact data/attribution card.
+- Both airport map markers are amber, and the map style uses the app palette.
+- Removed decorative taglines; empty states only carry functional guidance.
+
+### Fixed
+
+- R8/Moshi release crash caused by stripped Kotlin metadata and DTOs.
+- MapLibre vector markers are converted to bitmaps before use.
+- Daily-overlapping connection grouping now uses `JourneyGrouper`; connections
+  across midnight display a layover chip.
+- Boarding-pass display name for surname-only records.
+- Exact-alarm fallback is idempotent and reminder rescheduling happens after
+  backup/legacy import.
+
+### Known limitations
+
+- English strings only; the old partial Vietnamese translation was not ported.
+- Legacy import was not exercised against a real device with Airo 1 installed.
+- Live position and weather depend on provider coverage; weather is current
+  conditions, not a forecast.
