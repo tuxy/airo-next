@@ -104,6 +104,7 @@ kotlin {
 }
 
 dependencies {
+    implementation("androidx.browser:browser:1.8.0")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.ui)

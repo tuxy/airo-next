@@ -127,7 +127,6 @@ fun AiroRoot(container: AppContainer, initialFlightId: Long? = null) {
             val compact = maxWidth < 600.dp
             val expanded = maxWidth >= 840.dp
             var tab by rememberSaveable { mutableStateOf(0) }
-            var boardRoute by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
             var addSignal by remember { mutableStateOf(0) }
             val rootPager = rememberPagerState(pageCount = { RootTab.entries.size })
             val rootScope = rememberCoroutineScope()
@@ -143,9 +142,6 @@ fun AiroRoot(container: AppContainer, initialFlightId: Long? = null) {
 
             BackHandler(enabled = tab != 0) {
                 selectTab(0)
-            }
-            BackHandler(enabled = boardRoute != null) {
-                boardRoute = null
             }
 
             Box(Modifier.fillMaxSize()) {
@@ -205,16 +201,13 @@ fun AiroRoot(container: AppContainer, initialFlightId: Long? = null) {
                             state = rootPager,
                             modifier = Modifier.fillMaxSize(),
                             beyondViewportPageCount = if (compact) 1 else 0,
-                            userScrollEnabled = compact && boardRoute == null,
+                            userScrollEnabled = compact && tab != RootTab.Journey.ordinal,
                         ) { index ->
                             RootContent(
                                 tab = RootTab.entries[index],
                                 container = container,
                                 initialFlightId = initialFlightId,
                                 onOpenJourney = { selectTab(1) },
-                                onOpenBoard = { origin, destination ->
-                                    boardRoute = origin to destination
-                                },
                                 addSignal = addSignal,
                                 isSelected = tab == index,
                             )
@@ -227,35 +220,6 @@ fun AiroRoot(container: AppContainer, initialFlightId: Long? = null) {
                 selectTab(0)
             }
 
-            AnimatedContent(
-                targetState = boardRoute,
-                modifier = Modifier.fillMaxSize(),
-                transitionSpec = {
-                    (
-                        slideIntoContainer(
-                            AnimatedContentTransitionScope.SlideDirection.Start,
-                            animationSpec = tween(320, easing = FastOutSlowInEasing),
-                        ) + fadeIn(tween(180))
-                    ).togetherWith(
-                        slideOutOfContainer(
-                            AnimatedContentTransitionScope.SlideDirection.Start,
-                            animationSpec = tween(320, easing = FastOutSlowInEasing),
-                        ) + fadeOut(tween(180)),
-                    )
-                },
-                label = "airportBoard",
-            ) { route ->
-                if (route == null) {
-                    Box(Modifier.fillMaxSize())
-                } else {
-                    FlightBoardScreen(
-                        container = container,
-                        initialCode = route.first,
-                        destinationCode = route.second,
-                        onDismiss = { boardRoute = null },
-                    )
-                }
-            }
             }
         }
     }
@@ -267,7 +231,6 @@ private fun RootContent(
     container: AppContainer,
     initialFlightId: Long?,
     onOpenJourney: () -> Unit,
-    onOpenBoard: (String, String) -> Unit,
     addSignal: Int,
     isSelected: Boolean,
 ) {
@@ -276,7 +239,6 @@ private fun RootContent(
             container = container,
             initialFlightId = initialFlightId,
             onOpenJourney = onOpenJourney,
-            onOpenBoard = onOpenBoard,
             addSignal = addSignal,
             isSelected = isSelected,
         )
@@ -379,7 +341,6 @@ private fun FlightsTab(
     container: AppContainer,
     initialFlightId: Long? = null,
     onOpenJourney: () -> Unit = {},
-    onOpenBoard: (String, String) -> Unit = { _, _ -> },
     addSignal: Int = 0,
     isSelected: Boolean = true,
 ) {
@@ -411,6 +372,8 @@ private fun FlightsTab(
     val notice by flightsViewModel.notice.collectAsStateWithLifecycle()
 
     var addOpen by rememberSaveable { mutableStateOf(false) }
+    var boardRoute by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
+    BackHandler(enabled = boardRoute != null) { boardRoute = null }
     LaunchedEffect(addSignal) {
         if (addSignal > 0 && isSelected) addOpen = true
     }
@@ -510,6 +473,32 @@ private fun FlightsTab(
             },
             detailPane = {
                 AnimatedPane {
+                    AnimatedContent(
+                        targetState = boardRoute,
+                        modifier = Modifier.fillMaxSize(),
+                        transitionSpec = {
+                            (
+                                slideIntoContainer(
+                                    AnimatedContentTransitionScope.SlideDirection.Start,
+                                    animationSpec = tween(320, easing = FastOutSlowInEasing),
+                                ) + fadeIn(tween(180))
+                            ).togetherWith(
+                                slideOutOfContainer(
+                                    AnimatedContentTransitionScope.SlideDirection.Start,
+                                    animationSpec = tween(320, easing = FastOutSlowInEasing),
+                                ) + fadeOut(tween(180)),
+                            )
+                        },
+                        label = "detailPane",
+                    ) { route ->
+                        if (route != null) {
+                            FlightBoardScreen(
+                                container = container,
+                                initialCode = route.first,
+                                destinationCode = route.second,
+                                onDismiss = { boardRoute = null },
+                            )
+                        } else {
                     val fallbackId = if (navigator.scaffoldDirective.maxHorizontalPartitions > 1) {
                         flights.filter { it.isUpcoming() }
                             .minByOrNull { it.effectiveDeparture }?.id
@@ -564,7 +553,9 @@ private fun FlightsTab(
                                     }
                                 },
                                 onShowTicket = { flight?.let { ticketFlightId = it.id } },
-                                onOpenBoard = onOpenBoard,
+                                onOpenBoard = { origin, destination ->
+                                    boardRoute = origin to destination
+                                },
                                 onShareItinerary = { f ->
                                     container.ics.shareText(
                                         container.ics.itineraryText(f, detailSettings),
@@ -589,6 +580,8 @@ private fun FlightsTab(
                                     null
                                 },
                             )
+                    }
+                        }
                     }
                 }
             },

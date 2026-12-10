@@ -541,4 +541,10 @@
     <string name="swipe_for_stages">Swipe</string>
     <string name="take_off">Take-off</string>
     <string name="add">Add</string>
+    <string name="seat_map">Seat map on AeroLopa</string>
+    <string name="delete_flights_title">Delete selected flights</string>
+    <plurals name="delete_flights_body">
+        <item quantity="one">%d flight will be removed.</item>
+        <item quantity="other">%d flights will be removed.</item>
+    </plurals>
 </resources>

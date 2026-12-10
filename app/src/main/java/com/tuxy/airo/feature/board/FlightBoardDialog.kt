@@ -69,8 +69,6 @@ import com.tuxy.airo.ui.components.StatusTone
 import com.tuxy.airo.ui.text.statusLabel
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.TextStyle
-import java.util.Locale
 import kotlinx.coroutines.launch
 
 @Composable
@@ -190,10 +188,6 @@ private fun BoardPage(
     val settings by container.settings.settings
         .collectAsStateWithLifecycle(initialValue = Settings())
     val zone = state.zoneId
-    val zoneLabel = remember(zone) {
-        zone.getDisplayName(TextStyle.SHORT, Locale.getDefault())
-    }
-    val boardDate = state.board?.from?.atZone(zone)?.toLocalDate()
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -211,25 +205,15 @@ private fun BoardPage(
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
-                    text = buildString {
-                        boardDate?.let { append(AiroTime.formatDateShort(it)).append(" · ") }
-                        append("local time (").append(zoneLabel).append(") · ")
-                        append(
-                            AiroTime.formatTime(
-                                state.board?.from ?: Instant.now(),
-                                zone,
-                                settings.use24Hour,
-                            ),
-                        )
-                        append("–")
-                        append(
-                            AiroTime.formatTime(
-                                state.board?.to ?: Instant.now(),
-                                zone,
-                                settings.use24Hour,
-                            ),
-                        )
-                    },
+                    text = AiroTime.formatTime(
+                        state.board?.from ?: Instant.now(),
+                        zone,
+                        settings.use24Hour,
+                    ) + " – " + AiroTime.formatTime(
+                        state.board?.to ?: Instant.now(),
+                        zone,
+                        settings.use24Hour,
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.outline,
                 )
@@ -264,13 +248,6 @@ private fun BoardPage(
                 color = MaterialTheme.colorScheme.outline,
             )
         }
-        Text(
-            text = stringResource(R.string.board_time_note),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.outline,
-            modifier = Modifier.padding(bottom = 4.dp),
-        )
-
         when {
             state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
@@ -398,15 +375,6 @@ private fun BoardRow(
                 text = statusLabel(context, flight.status),
                 tone = flight.status.boardTone(),
             )
-            if (flight.terminal.isNotBlank() || flight.gate.isNotBlank()) {
-                Text(
-                    text = listOf(flight.terminal, flight.gate)
-                        .filter { it.isNotBlank() }
-                        .joinToString(" · "),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
     }
 }

@@ -356,7 +356,9 @@ private fun WalletCardFace(
 ) {
     val colors = walletGradient(card.type)
     Surface(
-        modifier = modifier.combinedClickable(
+        modifier = modifier
+            .clip(RoundedCornerShape(30.dp))
+            .combinedClickable(
             onClick = onClick,
             onLongClick = onLongClick,
         ),

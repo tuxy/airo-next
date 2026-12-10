@@ -73,6 +73,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import android.net.Uri
+import androidx.browser.customtabs.CustomTabsIntent
+import androidx.core.text.HtmlCompat
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -82,8 +85,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import coil3.compose.AsyncImage
 import com.tuxy.airo.R
 import com.tuxy.airo.core.model.Airport
@@ -829,6 +830,7 @@ private fun AircraftCard(flight: Flight) {
     val aircraft = flight.aircraft ?: return
     var photoAspect by remember(aircraft.photoUrl) { mutableStateOf<Float?>(null) }
     var showInfo by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val source = aircraft.photoAuthorUrl.ifBlank { aircraft.photoUrl }
     AiroCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column {
@@ -885,7 +887,7 @@ private fun AircraftCard(flight: Flight) {
                 if (aircraft.photoAuthor.isNotBlank()) {
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = stringResource(R.string.photo_credit, aircraft.photoAuthor),
+                        text = stringResource(R.string.photo_credit, cleanHtml(aircraft.photoAuthor)),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.outline,
                     )
@@ -908,7 +910,7 @@ private fun AircraftInfoDialog(
     source: String,
     onDismiss: () -> Unit,
 ) {
-    var showSource by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     BackHandler { onDismiss() }
     Dialog(
         onDismissRequest = onDismiss,
@@ -976,82 +978,67 @@ private fun AircraftInfoDialog(
                     if (aircraft.photoAuthor.isNotBlank()) {
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            text = stringResource(R.string.photo_credit, aircraft.photoAuthor),
+                            text = stringResource(R.string.photo_credit, cleanHtml(aircraft.photoAuthor)),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     if (aircraft.photoLicense.isNotBlank()) {
                         Text(
-                            text = aircraft.photoLicense,
+                            text = cleanHtml(aircraft.photoLicense),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.outline,
                         )
                     }
-                    if (source.isNotBlank()) {
-                        Spacer(Modifier.height(18.dp))
-                        OutlinedButton(onClick = { showSource = true }) {
-                            Icon(Icons.Filled.OpenInNew, contentDescription = null)
+                    Spacer(Modifier.height(18.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (source.isNotBlank()) {
+                            OutlinedButton(
+                                onClick = { openCustomTab(context, source) },
+                            ) {
+                                Icon(Icons.Filled.OpenInNew, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.photo_source))
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                openCustomTab(context, seatMapUrl(aircraft.model))
+                            },
+                        ) {
+                            Icon(Icons.Filled.Flight, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.photo_source))
+                            Text(stringResource(R.string.seat_map))
                         }
                     }
                 }
             }
         }
-    }
-    if (showSource) {
-        PhotoSourceWebView(url = source, onDismiss = { showSource = false })
     }
 }
 
-@Composable
-private fun PhotoSourceWebView(url: String, onDismiss: () -> Unit) {
-    var webView by remember { mutableStateOf<WebView?>(null) }
-    BackHandler {
-        if (webView?.canGoBack() == true) webView?.goBack() else onDismiss()
+private fun cleanHtml(value: String): String {
+    if (value.isBlank()) return value
+    return HtmlCompat.fromHtml(value, HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim()
+}
+
+private fun seatMapUrl(model: String): String {
+    val slug = model.lowercase()
+        .replace(Regex("[^a-z0-9]+"), "-")
+        .trim('-')
+    return if (slug.isBlank()) {
+        "https://www.aerolopa.com/"
+    } else {
+        "https://www.aerolopa.com/$slug"
     }
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
-            color = MaterialTheme.colorScheme.background,
-        ) {
-            Column(Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.cd_back),
-                        )
-                    }
-                    Text(
-                        text = stringResource(R.string.photo_source),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { context ->
-                        WebView(context).apply {
-                            webViewClient = WebViewClient()
-                            settings.javaScriptEnabled = true
-                            settings.domStorageEnabled = true
-                            loadUrl(url)
-                            webView = this
-                        }
-                    },
-                )
-            }
-        }
+}
+
+private fun openCustomTab(context: android.content.Context, url: String) {
+    runCatching {
+        CustomTabsIntent.Builder()
+            .setShowTitle(true)
+            .build()
+            .launchUrl(context, Uri.parse(url))
     }
 }
 

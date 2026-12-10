@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.AirplaneTicket
 import androidx.compose.material.icons.outlined.Luggage
 import androidx.compose.material.icons.outlined.MeetingRoom
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -45,6 +46,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -116,6 +118,7 @@ fun FlightsScreen(
     var searchActive by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var selectedFlightIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var pendingDelete by remember { mutableStateOf<List<Flight>?>(null) }
     val showFab = LocalConfiguration.current.screenWidthDp < 600
     val searchFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -160,9 +163,7 @@ fun FlightsScreen(
                     actions = {
                         IconButton(
                             onClick = {
-                                val targets = flights.filter { it.id in selectedFlightIds }
-                                selectedFlightIds = emptySet()
-                                onDeleteFlights(targets)
+                                pendingDelete = flights.filter { it.id in selectedFlightIds }
                             },
                         ) {
                             Icon(
@@ -301,6 +302,38 @@ fun FlightsScreen(
             icon = { Icon(Icons.Filled.Add, contentDescription = null) },
             text = { Text(stringResource(R.string.add_flight)) },
         )
+
+    pendingDelete?.let { targets ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(stringResource(R.string.delete_flights_title)) },
+            text = {
+                Text(
+                    pluralStringResource(
+                        R.plurals.delete_flights_body,
+                        targets.size,
+                        targets.size,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDelete = null
+                        selectedFlightIds = emptySet()
+                        onDeleteFlights(targets)
+                    },
+                ) {
+                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
     }
 }
 
@@ -946,4 +979,5 @@ private fun FlightsEmptyState(
         },
         action = null,
     )
+
 }

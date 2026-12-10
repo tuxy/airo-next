@@ -3,7 +3,6 @@ package com.tuxy.airo.ui.components
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -20,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -55,7 +55,7 @@ import kotlin.math.sqrt
 fun JourneyMap(
     flights: List<Flight>,
     modifier: Modifier = Modifier,
-    dark: Boolean = isSystemInDarkTheme(),
+    dark: Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
