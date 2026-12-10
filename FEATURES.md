@@ -105,8 +105,9 @@ Matrix. Nothing leaves the device and no account is required.
 
 A departure/arrival board for an airport, opened from an Airport board section in flight details. It is a dedicated full-screen view.
 It supports departures/arrivals, 6- or 12-hour windows, airport-code entry,
-scheduled vs revised times, status, gate/terminal and aircraft. It uses the
-existing AiroAPI FIDS proxy today; a cached `/board/{iata}` contract for
+scheduled vs revised times, status, gate/terminal and aircraft. It uses **real AeroDataBox FIDS data** through the
+existing AiroAPI generic proxy today (no placeholder data). The four-page board
+currently makes four calls; a cached, normalised `/board` contract for
 `airoapi` is specified in `docs/AIROAPI_FLIGHT_BOARD.md`.
 
 ### 9. Android 16 live flight update

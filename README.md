@@ -40,7 +40,7 @@ capabilities.
 | **Journey journal** | Flights flown, distance, time in air, countries, airports, airlines, favourite routes and a transparent CO₂e estimate. A compact teaser on the flights list opens it. |
 | **Wallet carousel** | Scan or enter a program name and code; pull the vertical stack up/down, enlarge, copy or delete. The barcode format is inferred automatically. Local Room storage only. |
 | **Swipeable sections** | Swipe between Flights, Journey, Wallet and Settings; Upcoming/Past stay as a segmented control. |
-| **Airport board** | Tap the Flight details card to open a full-screen board for both airports. Primary tabs switch departure/arrival airport, secondary tabs switch departures/arrivals; swipe between all four. No airport search. |
+| **Airport board** | Tap the Flight details card to open a full-screen board for both airports. Primary tabs switch departure/arrival airport, secondary tabs switch departures/arrivals; swipe between all four. Live AeroDataBox FIDS data via AiroAPI, not mock data. No airport search. |
 | **Android 16 live update** | While a flight is airborne, a promoted ongoing progress notification shows the route and arrival countdown. It is never created on Android 15 or older. |
 | **Body-clock plan** | A calm, deterministic jet-lag suggestion based on the actual time-zone shift. |
 | **Calendar & sharing** | Export any flight (or all flights) as standards-compliant `.ics`, or share/copy a plain-text itinerary. |

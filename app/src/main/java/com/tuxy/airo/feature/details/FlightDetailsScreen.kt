@@ -765,34 +765,43 @@ private fun BoardSide(
 @Composable
 private fun AircraftCard(flight: Flight) {
     val aircraft = flight.aircraft ?: return
+    var photoAspect by remember(aircraft.photoUrl) { mutableStateOf<Float?>(null) }
     AiroCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(4f / 3f)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.surfaceContainerHighest,
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                            ),
-                        ),
-                    ),
+                    .then(
+                        if (aircraft.hasPhoto && photoAspect != null) {
+                            Modifier.aspectRatio(photoAspect!!)
+                        } else {
+                            Modifier.aspectRatio(16f / 9f)
+                        },
+                    )
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    Icons.Filled.Flight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
-                    modifier = Modifier.size(64.dp),
-                )
-                if (aircraft.hasPhoto) {
+                if (!aircraft.hasPhoto) {
+                    Icon(
+                        Icons.Filled.Flight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                        modifier = Modifier.size(64.dp),
+                    )
+                } else {
                     AsyncImage(
                         model = aircraft.photoUrl,
                         contentDescription = stringResource(R.string.aircraft),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize(),
+                        onSuccess = { state ->
+                            val size = state.painter.intrinsicSize
+                            if (size.width.isFinite() && size.height.isFinite() &&
+                                size.width > 0f && size.height > 0f
+                            ) {
+                                photoAspect = size.width / size.height
+                            }
+                        },
                     )
                 }
             }

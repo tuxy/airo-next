@@ -130,6 +130,10 @@ fun AiroRoot(container: AppContainer, initialFlightId: Long? = null) {
                 if (tab != rootPager.currentPage) tab = rootPager.currentPage
             }
 
+            BackHandler(enabled = tab != 0) {
+                selectTab(0)
+            }
+
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
                 bottomBar = {
@@ -518,6 +522,15 @@ private fun FlightsTab(
                 .align(Alignment.BottomCenter)
                 .padding(16.dp),
         )
+
+        boardRoute?.let { route ->
+            FlightBoardScreen(
+                container = container,
+                initialCode = route.first,
+                destinationCode = route.second,
+                onDismiss = { boardRoute = null },
+            )
+        }
     }
 
     if (addOpen) {
@@ -542,15 +555,6 @@ private fun FlightsTab(
                     navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, flight.id)
                 }
             },
-        )
-    }
-
-    boardRoute?.let { route ->
-        FlightBoardScreen(
-            container = container,
-            initialCode = route.first,
-            destinationCode = route.second,
-            onDismiss = { boardRoute = null },
         )
     }
 

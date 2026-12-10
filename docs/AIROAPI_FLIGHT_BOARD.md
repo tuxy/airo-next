@@ -1,5 +1,18 @@
 # Airport board endpoint — proposal
 
+## Status in Airo 2
+
+The app is **not using placeholder data**. `FlightApi.getBoard` calls the existing
+public AiroAPI generic proxy with real AeroDataBox FIDS responses:
+
+```
+GET /flights/Airports/iata/{IATA}/{fromLocal}/{toLocal}?direction=Departure&withCancelled=true
+```
+
+That works, but it is four independent, uncached, unnormalised calls for one
+board screen (departure airport × arrival airport × departures × arrivals).
+The proposal below adds a dedicated, cached board contract.
+
 ## Why
 
 Airo 2's details screen now has an **Airport board (preview)** for departures and
@@ -21,6 +34,15 @@ That route is useful, but for a board it has three problems:
 
 ## Contract
 
+Preferred high-level endpoint for the current UI:
+
+```
+GET /board?airports=SIN,LHR&from=YYYY-MM-DDTHH:mm&to=YYYY-MM-DDTHH:mm
+```
+
+This returns both airports and both directions in one cached payload, which is
+what the four-page board consumes. A single-airport endpoint is also useful:
+
 ```
 GET /board/{iata}?direction=departures|arrivals&from=YYYY-MM-DDTHH:mm&to=YYYY-MM-DDTHH:mm
 ```
@@ -35,15 +57,33 @@ GET /board/{iata}?direction=departures|arrivals&from=YYYY-MM-DDTHH:mm&to=YYYY-MM
   Set `Cache-Control: public, s-maxage=120, stale-while-revalidate=60`.
 - Keep `/flights/Airports/*path` unchanged for the current app/releases.
 
-Response:
+Response for `/board?airports=SIN,LHR`:
 
 ```json
 {
-  "airport": { "iata": "SIN", "name": "Singapore Changi", "timeZone": "Asia/Singapore" },
-  "direction": "departures",
+  "airports": {
+    "SIN": {
+      "name": "Singapore Changi",
+      "timeZone": "Asia/Singapore",
+      "departures": [ /* flights */ ],
+      "arrivals": [ /* flights */ ]
+    },
+    "LHR": {
+      "name": "London Heathrow",
+      "timeZone": "Europe/London",
+      "departures": [ /* flights */ ],
+      "arrivals": [ /* flights */ ]
+    }
+  },
   "window": { "from": "2026-12-09T19:44", "to": "2026-12-10T01:44" },
-  "updatedAt": "2026-12-09T19:44:10Z",
-  "flights": [
+  "updatedAt": "2026-12-09T19:44:10Z"
+}
+```
+
+A single flight object:
+
+```json
+{
     {
       "number": "SQ 318",
       "airline": { "name": "Singapore Airlines", "iata": "SQ" },
@@ -62,6 +102,10 @@ Response:
 }
 ```
 
+The current app consumes the AeroDataBox shape directly; the compact shape
+above is the recommended contract for the dedicated endpoint because it keeps
+the four-page board to one request and hides provider-specific fields.
+
 ## Minimal Rust change
 
 Add a cached, validated board route next to the existing routes. The current
@@ -75,6 +119,24 @@ const BOARD_WINDOW_MAX_MINUTES: i64 = 12 * 60;
 const BOARD_TTL_SECONDS: u32 = 120;
 
 router
+    .get_async("/board", |req, ctx| async move {
+        let url = req.url()?;
+        let params: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
+        let airports = params.get("airports").cloned().unwrap_or_default();
+        let codes: Vec<&str> = airports.split(',').filter(|s| s.len() == 3).collect();
+        if codes.is_empty() || codes.len() > 4 {
+            return Response::error("airports must be 1-4 IATA codes", 400);
+        }
+        // Prefer this batch route for the four-page board: one upstream call
+        // per airport, one normalised cached response.
+        let mut flights = Vec::new();
+        for code in codes {
+            let api_path = format!("/flights/airports/iata/{code}/{from}/{to}");
+            flights.push(fetch_and_cache(req.clone(), &ctx.env, api_path, BOARD_TTL_SECONDS).await?);
+        }
+        // Normalise/merge here; cache the merged body for 120 s.
+        Response::from_json(&serde_json::json!({ "airports": flights }))
+    })
     .get_async("/board/:iata", |req, ctx| async move {
         let iata = ctx.param("iata").map(|s| s.to_uppercase()).unwrap_or_default();
         if iata.len() != 3 || !iata.chars().all(|c| c.is_ascii_alphabetic()) {
