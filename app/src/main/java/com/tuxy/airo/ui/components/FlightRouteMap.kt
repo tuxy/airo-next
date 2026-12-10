@@ -125,15 +125,6 @@ fun FlightRouteMap(
             )
         }
 
-        Text(
-            text = "© OpenStreetMap · OpenFreeMap · MapLibre",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-        )
     }
 
     LaunchedEffect(styleReady, flight.lastRefreshedAt, flight.live?.reportedAt) {

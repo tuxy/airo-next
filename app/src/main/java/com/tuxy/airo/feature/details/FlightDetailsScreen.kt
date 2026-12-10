@@ -1,7 +1,10 @@
 package com.tuxy.airo.feature.details
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
@@ -15,7 +18,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -67,12 +74,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import coil3.compose.AsyncImage
 import com.tuxy.airo.R
 import com.tuxy.airo.core.model.Airport
@@ -478,114 +489,160 @@ private fun DetailHero(flight: Flight, settings: Settings, now: Instant) {
     }
 }
 
+private data class FlightStage(
+    val label: String,
+    val time: java.time.Instant,
+    val detail: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val zone: java.time.ZoneId,
+)
+
 @Composable
 private fun NextActionCard(flight: Flight, settings: Settings, now: Instant) {
     val phase = flight.phase(now)
-    val (title, detail, icon) = when (phase) {
-        FlightPhase.Planned, FlightPhase.CheckIn -> Triple(
-            stringResource(R.string.departs_in, AiroTime.formatCountdown(flight.effectiveDeparture, now)),
+    val checkIn = flight.effectiveDeparture.minus(Duration.ofHours(3))
+    val boarding = flight.effectiveDeparture.minus(Duration.ofMinutes(45))
+    val stages = listOf(
+        FlightStage(
+            stringResource(R.string.check_in),
+            checkIn,
             buildString {
+                if (flight.departureTerminal.isNotBlank()) append(flight.departureTerminal)
                 if (flight.checkInDesk.isNotBlank()) {
-                    append("${stringResource(R.string.check_in_desk)} ${flight.checkInDesk}")
-                }
-                if (flight.departureGate.isNotBlank()) {
                     if (isNotEmpty()) append(" · ")
-                    append("${stringResource(R.string.gate)} ${flight.departureGate}")
+                    append(flight.checkInDesk)
                 }
-            }.ifBlank { stringResource(R.string.check_in_opens) },
-            Icons.Filled.FlightTakeoff,
-        )
-        FlightPhase.Boarding -> Triple(
+            }.ifBlank { flight.origin.iata },
+            Icons.Outlined.MeetingRoom,
+            flight.origin.timeZone,
+        ),
+        FlightStage(
             stringResource(R.string.boarding),
-            if (flight.departureGate.isNotBlank()) {
-                "${stringResource(R.string.gate)} ${flight.departureGate}"
-            } else {
-                flight.departureTerminal
+            boarding,
+            buildString {
+                if (flight.departureGate.isNotBlank()) append("${stringResource(R.string.gate)} ${flight.departureGate}")
+                else append(flight.departureTerminal.ifBlank { flight.origin.iata })
             },
             Icons.Filled.FlightTakeoff,
-        )
-        FlightPhase.GateClosed -> Triple(
-            stringResource(R.string.gate_closed),
-            "${stringResource(R.string.gate)} ${flight.departureGate}",
+            flight.origin.timeZone,
+        ),
+        FlightStage(
+            stringResource(R.string.take_off),
+            flight.effectiveDeparture,
+            "${flight.origin.iata} · ${flight.origin.shortPlace}",
             Icons.Filled.FlightTakeoff,
-        )
-        FlightPhase.Departed, FlightPhase.EnRoute -> Triple(
-            stringResource(R.string.arrives_in, AiroTime.formatCountdown(flight.effectiveArrival, now)),
-            "${flight.destination.iata} · ${flight.destination.shortPlace}",
-            Icons.Filled.Flight,
-        )
-        FlightPhase.Landing -> Triple(
+            flight.origin.timeZone,
+        ),
+        FlightStage(
             stringResource(R.string.landing),
-            "${flight.destination.iata} · ${AiroTime.formatCountdown(flight.effectiveArrival, now)}",
-            Icons.Filled.FlightLand,
-        )
-        FlightPhase.Landed -> Triple(
-            stringResource(R.string.landed),
+            flight.effectiveArrival,
             "${flight.destination.iata} · ${flight.destination.shortPlace}",
             Icons.Filled.FlightLand,
-        )
-        FlightPhase.Cancelled -> Triple(
-            stringResource(R.string.cancelled),
-            flight.callSign,
-            Icons.Filled.FlightLand,
-        )
-        FlightPhase.Diverted -> Triple(
-            stringResource(R.string.diverted),
-            flight.destination.iata,
-            Icons.Filled.FlightLand,
-        )
+            flight.destination.timeZone,
+        ),
+    )
+    val current = when (phase) {
+        FlightPhase.Planned, FlightPhase.CheckIn -> 0
+        FlightPhase.Boarding, FlightPhase.GateClosed -> 1
+        FlightPhase.Departed, FlightPhase.EnRoute -> 2
+        else -> 3
     }
+    val pager = rememberPagerState(initialPage = current) { stages.size }
     AiroCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            ) {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    modifier = Modifier.padding(10.dp),
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = stringResource(R.string.next_action).uppercase(),
+                    text = stringResource(R.string.flight_stages).uppercase(),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    text = stringResource(R.string.swipe_for_stages),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline,
                 )
-                if (detail.isNotBlank()) {
-                    Text(
-                        text = detail,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            }
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.fillMaxWidth().height(108.dp),
+                pageSpacing = 12.dp,
+            ) { page ->
+                val stage = stages[page]
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (page == current) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHighest
+                        },
+                        contentColor = if (page == current) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    ) {
+                        Icon(stage.icon, contentDescription = null, modifier = Modifier.padding(10.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = stage.label,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            if (page == current) {
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.now),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                        Text(
+                            text = AiroTime.formatTime(stage.time, stage.zone, settings.use24Hour),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = if (page == current) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                        )
+                        if (stage.detail.isNotBlank()) {
+                            Text(
+                                text = stage.detail,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
-            if (phase == FlightPhase.Planned || phase == FlightPhase.CheckIn) {
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = stringResource(R.string.boarding_starts),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = AiroTime.formatTime(
-                            flight.effectiveDeparture.minus(Duration.ofMinutes(45)),
-                            flight.origin.timeZone,
-                            settings.use24Hour,
-                        ),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                stages.indices.forEach { index ->
+                    Box(
+                        Modifier
+                            .padding(horizontal = 3.dp)
+                            .size(if (index == pager.currentPage) 7.dp else 5.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (index == pager.currentPage) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                },
+                            ),
                     )
                 }
             }
@@ -771,7 +828,7 @@ private fun BoardSide(
 private fun AircraftCard(flight: Flight) {
     val aircraft = flight.aircraft ?: return
     var photoAspect by remember(aircraft.photoUrl) { mutableStateOf<Float?>(null) }
-    val uriHandler = LocalUriHandler.current
+    var showInfo by remember { mutableStateOf(false) }
     val source = aircraft.photoAuthorUrl.ifBlank { aircraft.photoUrl }
     AiroCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column {
@@ -785,7 +842,8 @@ private fun AircraftCard(flight: Flight) {
                             Modifier.aspectRatio(16f / 9f)
                         },
                     )
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .clickable { showInfo = true },
                 contentAlignment = Alignment.Center,
             ) {
                 if (!aircraft.hasPhoto) {
@@ -800,11 +858,7 @@ private fun AircraftCard(flight: Flight) {
                         model = aircraft.photoUrl,
                         contentDescription = stringResource(R.string.aircraft),
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clickable(enabled = source.isNotBlank()) {
-                                runCatching { uriHandler.openUri(source) }
-                            },
+                        modifier = Modifier.fillMaxSize(),
                         onSuccess = { state ->
                             val size = state.painter.intrinsicSize
                             if (size.width.isFinite() && size.height.isFinite() &&
@@ -814,23 +868,6 @@ private fun AircraftCard(flight: Flight) {
                             }
                         },
                     )
-                    if (source.isNotBlank()) {
-                        Surface(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(10.dp)
-                                .clickable { runCatching { uriHandler.openUri(source) } },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                        ) {
-                            Icon(
-                                Icons.Filled.OpenInNew,
-                                contentDescription = stringResource(R.string.photo_source),
-                                modifier = Modifier.padding(8.dp).size(18.dp),
-                            )
-                        }
-                    }
                 }
             }
             Column(Modifier.padding(16.dp)) {
@@ -853,6 +890,166 @@ private fun AircraftCard(flight: Flight) {
                         color = MaterialTheme.colorScheme.outline,
                     )
                 }
+            }
+        }
+    }
+    if (showInfo) {
+        AircraftInfoDialog(
+            aircraft = aircraft,
+            source = source,
+            onDismiss = { showInfo = false },
+        )
+    }
+}
+
+@Composable
+private fun AircraftInfoDialog(
+    aircraft: com.tuxy.airo.core.model.Aircraft,
+    source: String,
+    onDismiss: () -> Unit,
+) {
+    var showSource by remember { mutableStateOf(false) }
+    BackHandler { onDismiss() }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+            color = MaterialTheme.colorScheme.background,
+        ) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.cd_back),
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.aircraft),
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(4f / 3f)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (aircraft.hasPhoto) {
+                        AsyncImage(
+                            model = aircraft.photoUrl,
+                            contentDescription = stringResource(R.string.aircraft),
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Icon(
+                            Icons.Filled.Flight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                            modifier = Modifier.size(96.dp),
+                        )
+                    }
+                }
+                Column(Modifier.padding(20.dp)) {
+                    Text(
+                        text = aircraft.model.ifBlank { stringResource(R.string.aircraft) },
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                    if (aircraft.registration.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "${stringResource(R.string.aircraft_registration)} ${aircraft.registration}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (aircraft.photoAuthor.isNotBlank()) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = stringResource(R.string.photo_credit, aircraft.photoAuthor),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (aircraft.photoLicense.isNotBlank()) {
+                        Text(
+                            text = aircraft.photoLicense,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline,
+                        )
+                    }
+                    if (source.isNotBlank()) {
+                        Spacer(Modifier.height(18.dp))
+                        OutlinedButton(onClick = { showSource = true }) {
+                            Icon(Icons.Filled.OpenInNew, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.photo_source))
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (showSource) {
+        PhotoSourceWebView(url = source, onDismiss = { showSource = false })
+    }
+}
+
+@Composable
+private fun PhotoSourceWebView(url: String, onDismiss: () -> Unit) {
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    BackHandler {
+        if (webView?.canGoBack() == true) webView?.goBack() else onDismiss()
+    }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+            color = MaterialTheme.colorScheme.background,
+        ) {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.cd_back),
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.photo_source),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { context ->
+                        WebView(context).apply {
+                            webViewClient = WebViewClient()
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            loadUrl(url)
+                            webView = this
+                        }
+                    },
+                )
             }
         }
     }

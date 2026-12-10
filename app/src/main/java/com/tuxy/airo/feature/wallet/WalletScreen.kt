@@ -68,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.pluralStringResource
@@ -105,10 +106,16 @@ fun WalletScreen(
     ) -> Unit,
     onDeleteCards: (List<Long>) -> Unit,
     onMoveCard: (Long, Int) -> Unit,
+    addSignal: Int = 0,
+    isSelected: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     var addOpen by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf<WalletCard?>(null) }
+    LaunchedEffect(addSignal) {
+        if (addSignal > 0 && isSelected) addOpen = true
+    }
+    val showFab = LocalConfiguration.current.screenWidthDp < 600
     var selectedCardIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     LaunchedEffect(cards) {
         selectedCardIds = selectedCardIds.filterTo(mutableSetOf()) { id ->
@@ -215,7 +222,7 @@ fun WalletScreen(
             }
         }
 
-        ExtendedFloatingActionButton(
+        if (showFab) ExtendedFloatingActionButton(
             onClick = { addOpen = true },
             modifier = Modifier
                 .align(Alignment.BottomEnd)

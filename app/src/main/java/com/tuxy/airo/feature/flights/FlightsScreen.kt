@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -115,6 +116,7 @@ fun FlightsScreen(
     var searchActive by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var selectedFlightIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    val showFab = LocalConfiguration.current.screenWidthDp < 600
     val searchFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
@@ -289,7 +291,7 @@ fun FlightsScreen(
             }
         }
 
-        ExtendedFloatingActionButton(
+        if (showFab) ExtendedFloatingActionButton(
             onClick = onAdd,
             modifier = Modifier
                 .align(Alignment.BottomEnd)

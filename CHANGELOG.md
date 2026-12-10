@@ -88,3 +88,11 @@ the repository and the local `dist/` builds.
 - Legacy import was not exercised against a real device with Airo 1 installed.
 - Live position and weather depend on provider coverage; weather is current
   conditions, not a forecast.
+
+- Airport board now states the local-time window explicitly, has column headers and an expected/scheduled legend.
+- Details map is retained when switching flights instead of rebuilding for each flight.
+- Photo sources open in an in-app WebView; tapping the aircraft opens a larger aircraft overlay.
+- Root pager swiping is disabled on rail layouts; the add FAB moves into the navigation rail on foldables/tablets.
+- Next-up is now a swipeable flight-stages card (check-in, boarding, take-off, landing).
+- Calendar adds use the system insert flow directly instead of sharing an .ics file.
+- Added light and dark original-wing launcher/in-app icons.

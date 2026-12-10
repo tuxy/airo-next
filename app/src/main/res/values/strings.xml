@@ -533,4 +533,12 @@
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>
     </plurals>
+    <string name="board_time">TIME</string>
+    <string name="board_flight">FLIGHT</string>
+    <string name="board_status">STATUS</string>
+    <string name="board_time_note">Local time · struck-through = scheduled, coloured = expected</string>
+    <string name="flight_stages">Flight stages</string>
+    <string name="swipe_for_stages">Swipe</string>
+    <string name="take_off">Take-off</string>
+    <string name="add">Add</string>
 </resources>
