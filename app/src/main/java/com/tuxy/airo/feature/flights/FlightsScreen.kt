@@ -1,6 +1,7 @@
 package com.tuxy.airo.feature.flights
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.Public
@@ -104,7 +106,7 @@ fun FlightsScreen(
     onSelect: (Flight) -> Unit,
     onAdd: () -> Unit,
     onOpenJourney: () -> Unit,
-    onDeleteFlight: (Flight) -> Unit,
+    onDeleteFlights: (List<Flight>) -> Unit,
     modifier: Modifier = Modifier,
     selectedFlightId: Long? = null,
     showHero: Boolean = true,
@@ -112,7 +114,7 @@ fun FlightsScreen(
 ) {
     var searchActive by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
-    var actionFlight by remember { mutableStateOf<Flight?>(null) }
+    var selectedFlightIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     val searchFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
@@ -137,24 +139,28 @@ fun FlightsScreen(
     val scope = rememberCoroutineScope()
     val page = pagerState.currentPage
     LaunchedEffect(flights) {
-        if (actionFlight != null && flights.none { it.id == actionFlight?.id }) {
-            actionFlight = null
+        selectedFlightIds = selectedFlightIds.filterTo(mutableSetOf()) { id ->
+            flights.any { it.id == id }
         }
     }
     val journeyStats = remember(flights) { TravelStatsCalculator.calculate(flights) }
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            if (actionFlight != null) {
+            if (selectedFlightIds.isNotEmpty()) {
                 AiroTopBar(
-                    title = actionFlight!!.callSign,
-                    subtitle = stringResource(R.string.selected_flight),
+                    title = pluralStringResource(
+                        R.plurals.plural_flights_selected,
+                        selectedFlightIds.size,
+                        selectedFlightIds.size,
+                    ),
+                    subtitle = stringResource(R.string.selected_flights),
                     actions = {
                         IconButton(
                             onClick = {
-                                val target = actionFlight ?: return@IconButton
-                                actionFlight = null
-                                onDeleteFlight(target)
+                                val targets = flights.filter { it.id in selectedFlightIds }
+                                selectedFlightIds = emptySet()
+                                onDeleteFlights(targets)
                             },
                         ) {
                             Icon(
@@ -163,7 +169,7 @@ fun FlightsScreen(
                                 tint = MaterialTheme.colorScheme.error,
                             )
                         }
-                        IconButton(onClick = { actionFlight = null }) {
+                        IconButton(onClick = { selectedFlightIds = emptySet() }) {
                             Icon(
                                 Icons.Filled.Clear,
                                 contentDescription = stringResource(R.string.cd_close),
@@ -267,7 +273,14 @@ fun FlightsScreen(
                     onSelect = onSelect,
                     onAdd = onAdd,
                     onOpenJourney = onOpenJourney,
-                    onLongPress = { actionFlight = it },
+                    selectedFlightIds = selectedFlightIds,
+                    onToggleSelection = { flight ->
+                        selectedFlightIds = if (flight.id in selectedFlightIds) {
+                            selectedFlightIds - flight.id
+                        } else {
+                            selectedFlightIds + flight.id
+                        }
+                    },
                     selectedFlightId = selectedFlightId,
                     settings = settings,
                     now = now,
@@ -300,7 +313,8 @@ private fun FlightsPage(
     onSelect: (Flight) -> Unit,
     onAdd: () -> Unit,
     onOpenJourney: () -> Unit,
-    onLongPress: (Flight) -> Unit,
+    selectedFlightIds: Set<Long>,
+    onToggleSelection: (Flight) -> Unit,
     selectedFlightId: Long?,
     settings: Settings,
     now: Instant,
@@ -353,8 +367,15 @@ private fun FlightsPage(
                         flight = heroFlight,
                         settings = settings,
                         now = now,
-                        onClick = { onSelect(heroFlight) },
-                        onLongClick = { onLongPress(heroFlight) },
+                        onClick = {
+                            if (selectedFlightIds.isNotEmpty()) {
+                                onToggleSelection(heroFlight)
+                            } else {
+                                onSelect(heroFlight)
+                            }
+                        },
+                        onLongClick = { onToggleSelection(heroFlight) },
+                        multiSelected = heroFlight.id in selectedFlightIds,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                     )
                 }
@@ -409,8 +430,15 @@ private fun FlightsPage(
                                         settings = settings,
                                         now = now,
                                         selected = flight.id == selectedFlightId,
-                                        onClick = { onSelect(flight) },
-                                        onLongClick = { onLongPress(flight) },
+                                        multiSelected = flight.id in selectedFlightIds,
+                                        onClick = {
+                                            if (selectedFlightIds.isNotEmpty()) {
+                                                onToggleSelection(flight)
+                                            } else {
+                                                onSelect(flight)
+                                            }
+                                        },
+                                        onLongClick = { onToggleSelection(flight) },
                                         modifier = Modifier.padding(
                                             horizontal = 16.dp,
                                             vertical = 5.dp,
@@ -529,6 +557,7 @@ fun FlightCard(
     settings: Settings,
     now: Instant,
     selected: Boolean,
+    multiSelected: Boolean = false,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -537,10 +566,10 @@ fun FlightCard(
     val isPast = !flight.isUpcoming(now)
     AiroCard(
         modifier = modifier,
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+        color = when {
+            multiSelected -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)
+            selected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            else -> MaterialTheme.colorScheme.surfaceContainerLow
         },
         onClick = onClick,
         onLongClick = onLongClick,
@@ -550,12 +579,23 @@ fun FlightCard(
                 AirlineMark(flight.airline, size = 34)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        text = flight.callSign,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = flight.callSign,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                        if (multiSelected) {
+                            Spacer(Modifier.width(6.dp))
+                            Icon(
+                                Icons.Filled.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
                     Text(
                         text = flight.airline.displayName,
                         style = MaterialTheme.typography.bodySmall,
@@ -756,6 +796,7 @@ fun NextFlightHero(
     now: Instant,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    multiSelected: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val primaryContainer = MaterialTheme.colorScheme.primaryContainer
@@ -771,6 +812,11 @@ fun NextFlightHero(
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         shape = MaterialTheme.shapes.extraLarge,
         color = Color.Transparent,
+        border = if (multiSelected) {
+            BorderStroke(3.dp, MaterialTheme.colorScheme.primary)
+        } else {
+            null
+        },
     ) {
         Box(
             Modifier.background(

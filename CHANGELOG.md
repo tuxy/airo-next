@@ -50,6 +50,10 @@ the repository and the local `dist/` builds.
 - Aircraft photo uses a 4:3 Fit frame so the whole image is visible.
 - Upcoming/Past pill slides without fading the labels.
 - Android 16+ live update for airborne flights.
+- Airport board is a true root-level screen with working system back and swipe
+  containment; the aircraft photo opens its source.
+- Flights and wallet cards support multi-select, distinct selected styling and
+  multi-delete; delete copy no longer asks a question.
 
 ### Changed
 

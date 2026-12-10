@@ -38,6 +38,7 @@ capabilities.
 | **Offline airport intelligence** | 7,918 IATA airports bundled from open data, with coordinates, city and Olson time zone. No network needed for airport context. |
 | **METAR weather** | Current conditions for both airports from aviationweather.gov (public domain), cached in Room. Tap a card for the observation time, dew point, pressure and raw METAR. |
 | **Journey journal** | Flights flown, distance, time in air, countries, airports, airlines, favourite routes and a transparent CO₂e estimate. A compact teaser on the flights list opens it. |
+| **Multi-select** | Long-press flights or wallet cards to select several; selected cards get a distinct border/tint, with delete in the top bar (and move up/down for one wallet card). |
 | **Wallet carousel** | Scan or enter a program name and code; pull the vertical stack up/down, enlarge, copy or delete. The barcode format is inferred automatically. Local Room storage only. |
 | **Swipeable sections** | Swipe between Flights, Journey, Wallet and Settings; Upcoming/Past stay as a segmented control. |
 | **Airport board** | Tap the Flight details card to open a full-screen board for both airports. Primary tabs switch departure/arrival airport, secondary tabs switch departures/arrivals; swipe between all four. Live AeroDataBox FIDS data via AiroAPI, not mock data. No airport search. |

@@ -178,7 +178,6 @@
     <string name="copy_itinerary">Copy itinerary</string>
     <string name="itinerary_copied">Itinerary copied</string>
     <string name="itinerary_share_title">Share flight</string>
-    <string name="delete_flight_title">Delete this flight?</string>
     <string name="delete_flight_body">The flight, its boarding pass and reminders will be removed from this device.</string>
     <string name="delete_confirm">Delete flight</string>
     <string name="flight_deleted">Flight deleted</string>
@@ -522,4 +521,16 @@
     <string name="board_direction_section">Board</string>
     <string name="notification_channel_live">Live flight</string>
     <string name="notification_channel_live_desc">Progress for flights that are currently in the air.</string>
+    <string name="photo_source">Open photo source</string>
+    <string name="delete_flight_title">Delete flight</string>
+    <string name="selected_flights">Selected flights</string>
+    <plurals name="plural_flights_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="selected_cards">Selected cards</string>
+    <plurals name="plural_cards_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
 </resources>

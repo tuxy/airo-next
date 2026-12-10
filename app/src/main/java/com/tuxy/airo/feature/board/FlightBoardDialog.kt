@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyColumn
@@ -77,6 +78,7 @@ fun FlightBoardScreen(
     destinationCode: String,
     onDismiss: () -> Unit,
 ) {
+    BackHandler { onDismiss() }
     val airports = listOf(
         initialCode.trim().uppercase().take(3).ifBlank { "SIN" },
         destinationCode.trim().uppercase().take(3).ifBlank { initialCode.trim().uppercase().take(3) },

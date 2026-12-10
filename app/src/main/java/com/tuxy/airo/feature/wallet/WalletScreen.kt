@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.VerticalPager
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -102,39 +104,60 @@ fun WalletScreen(
         code: String,
         format: WalletCodeFormat,
     ) -> Unit,
-    onDeleteCard: (Long) -> Unit,
+    onDeleteCards: (List<Long>) -> Unit,
     onMoveCard: (Long, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var addOpen by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf<WalletCard?>(null) }
-    var actionsCard by remember { mutableStateOf<WalletCard?>(null) }
-    val actionIndex = actionsCard?.let { card -> cards.indexOfFirst { it.id == card.id } } ?: -1
+    var selectedCardIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    LaunchedEffect(cards) {
+        selectedCardIds = selectedCardIds.filterTo(mutableSetOf()) { id ->
+            cards.any { it.id == id }
+        }
+    }
+    val selectionActive = selectedCardIds.isNotEmpty()
+    val singleSelectedIndex = if (selectedCardIds.size == 1) {
+        cards.indexOfFirst { it.id in selectedCardIds }
+    } else {
+        -1
+    }
 
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            if (actionsCard != null) {
+            if (selectionActive) {
                 AiroTopBar(
-                    title = actionsCard!!.title,
-                    subtitle = stringResource(R.string.selected_card),
+                    title = pluralStringResource(
+                        R.plurals.plural_cards_selected,
+                        selectedCardIds.size,
+                        selectedCardIds.size,
+                    ),
+                    subtitle = stringResource(R.string.selected_cards),
                     actions = {
                         IconButton(
-                            onClick = { onMoveCard(actionsCard!!.id, -1) },
-                            enabled = actionIndex > 0,
+                            onClick = {
+                                val id = selectedCardIds.firstOrNull() ?: return@IconButton
+                                onMoveCard(id, -1)
+                            },
+                            enabled = selectedCardIds.size == 1 && singleSelectedIndex > 0,
                         ) {
                             Icon(Icons.Filled.ArrowUpward, contentDescription = stringResource(R.string.move_up))
                         }
                         IconButton(
-                            onClick = { onMoveCard(actionsCard!!.id, 1) },
-                            enabled = actionIndex in 0 until cards.lastIndex,
+                            onClick = {
+                                val id = selectedCardIds.firstOrNull() ?: return@IconButton
+                                onMoveCard(id, 1)
+                            },
+                            enabled = selectedCardIds.size == 1 &&
+                                singleSelectedIndex in 0 until cards.lastIndex,
                         ) {
                             Icon(Icons.Filled.ArrowDownward, contentDescription = stringResource(R.string.move_down))
                         }
                         IconButton(
                             onClick = {
-                                val target = actionsCard ?: return@IconButton
-                                actionsCard = null
-                                onDeleteCard(target.id)
+                                val targets = selectedCardIds.toList()
+                                selectedCardIds = emptySet()
+                                onDeleteCards(targets)
                             },
                         ) {
                             Icon(
@@ -143,7 +166,7 @@ fun WalletScreen(
                                 tint = MaterialTheme.colorScheme.error,
                             )
                         }
-                        IconButton(onClick = { actionsCard = null }) {
+                        IconButton(onClick = { selectedCardIds = emptySet() }) {
                             Icon(
                                 Icons.Filled.Close,
                                 contentDescription = stringResource(R.string.cd_close),
@@ -179,8 +202,15 @@ fun WalletScreen(
             } else {
                 WalletCarousel(
                     cards = cards,
+                    selectedIds = selectedCardIds,
                     onOpen = { selected = it },
-                    onLongPress = { actionsCard = it },
+                    onToggleSelection = { card ->
+                        selectedCardIds = if (card.id in selectedCardIds) {
+                            selectedCardIds - card.id
+                        } else {
+                            selectedCardIds + card.id
+                        }
+                    },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -213,7 +243,7 @@ fun WalletScreen(
             card = card,
             onDismiss = { selected = null },
             onDelete = {
-                onDeleteCard(card.id)
+                onDeleteCards(listOf(card.id))
                 selected = null
             },
         )
@@ -224,8 +254,9 @@ fun WalletScreen(
 @Composable
 private fun WalletCarousel(
     cards: List<WalletCard>,
+    selectedIds: Set<Long>,
     onOpen: (WalletCard) -> Unit,
-    onLongPress: (WalletCard) -> Unit,
+    onToggleSelection: (WalletCard) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val pagerState = rememberPagerState(pageCount = { cards.size })
@@ -283,8 +314,15 @@ private fun WalletCarousel(
                     }
                     WalletCardFace(
                         card = cards[page],
-                        onClick = { onOpen(cards[page]) },
-                        onLongClick = { onLongPress(cards[page]) },
+                        selected = cards[page].id in selectedIds,
+                        onClick = {
+                            if (selectedIds.isNotEmpty()) {
+                                onToggleSelection(cards[page])
+                            } else {
+                                onOpen(cards[page])
+                            }
+                        },
+                        onLongClick = { onToggleSelection(cards[page]) },
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
@@ -326,6 +364,7 @@ private fun WalletCarousel(
 @Composable
 private fun WalletCardFace(
     card: WalletCard,
+    selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -338,6 +377,7 @@ private fun WalletCardFace(
         ),
         shape = RoundedCornerShape(30.dp),
         color = androidx.compose.ui.graphics.Color.Transparent,
+        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Box(
             Modifier
@@ -363,6 +403,15 @@ private fun WalletCardFace(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (selected) {
+                        Spacer(Modifier.width(6.dp))
+                        Icon(
+                            Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                     Spacer(Modifier.weight(1f))
                     Text(
                         text = card.format.label(),

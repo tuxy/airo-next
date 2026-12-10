@@ -117,7 +117,7 @@ fun AiroRoot(container: AppContainer, initialFlightId: Long? = null) {
             val compact = maxWidth < 600.dp
             val expanded = maxWidth >= 840.dp
             var tab by rememberSaveable { mutableStateOf(0) }
-            var modalOpen by remember { mutableStateOf(false) }
+            var boardRoute by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
             val rootPager = rememberPagerState(pageCount = { RootTab.entries.size })
             val rootScope = rememberCoroutineScope()
 
@@ -133,7 +133,11 @@ fun AiroRoot(container: AppContainer, initialFlightId: Long? = null) {
             BackHandler(enabled = tab != 0) {
                 selectTab(0)
             }
+            BackHandler(enabled = boardRoute != null) {
+                boardRoute = null
+            }
 
+            Box(Modifier.fillMaxSize()) {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
                 bottomBar = {
@@ -185,18 +189,34 @@ fun AiroRoot(container: AppContainer, initialFlightId: Long? = null) {
                             state = rootPager,
                             modifier = Modifier.fillMaxSize(),
                             beyondViewportPageCount = 1,
-                            userScrollEnabled = !modalOpen,
+                            userScrollEnabled = boardRoute == null,
                         ) { index ->
                             RootContent(
                                 tab = RootTab.entries[index],
                                 container = container,
                                 initialFlightId = initialFlightId,
                                 onOpenJourney = { selectTab(1) },
-                                onModalChanged = { modalOpen = it },
+                                onOpenBoard = { origin, destination ->
+                                    boardRoute = origin to destination
+                                },
                             )
                         }
                     }
                 }
+            }
+
+            BackHandler(enabled = tab != 0) {
+                selectTab(0)
+            }
+
+            boardRoute?.let { route ->
+                FlightBoardScreen(
+                    container = container,
+                    initialCode = route.first,
+                    destinationCode = route.second,
+                    onDismiss = { boardRoute = null },
+                )
+            }
             }
         }
     }
@@ -208,14 +228,14 @@ private fun RootContent(
     container: AppContainer,
     initialFlightId: Long?,
     onOpenJourney: () -> Unit,
-    onModalChanged: (Boolean) -> Unit,
+    onOpenBoard: (String, String) -> Unit,
 ) {
     when (tab) {
         RootTab.Flights -> FlightsTab(
             container = container,
             initialFlightId = initialFlightId,
             onOpenJourney = onOpenJourney,
-            onModalChanged = onModalChanged,
+            onOpenBoard = onOpenBoard,
         )
         RootTab.Journey -> CenteredContent { StatsTab(container) }
         RootTab.Wallet -> CenteredContent { WalletTab(container) }
@@ -301,7 +321,7 @@ private fun FlightsTab(
     container: AppContainer,
     initialFlightId: Long? = null,
     onOpenJourney: () -> Unit = {},
-    onModalChanged: (Boolean) -> Unit = {},
+    onOpenBoard: (String, String) -> Unit = { _, _ -> },
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -332,10 +352,6 @@ private fun FlightsTab(
 
     var addOpen by rememberSaveable { mutableStateOf(false) }
     var ticketFlightId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var boardRoute by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
-    LaunchedEffect(boardRoute, addOpen, ticketFlightId) {
-        onModalChanged(boardRoute != null || addOpen || ticketFlightId != null)
-    }
 
     val navigator = rememberListDetailPaneScaffoldNavigator<Long>()
     val selectedId = navigator.currentDestination?.contentKey
@@ -350,7 +366,6 @@ private fun FlightsTab(
         }
     }
     val canNavigateBack = navigator.canNavigateBack()
-    BackHandler(enabled = boardRoute != null) { boardRoute = null }
     var lastDetailId by rememberSaveable { mutableStateOf<Long?>(null) }
     BackHandler(canNavigateBack) {
         scope.launch { navigator.navigateBack() }
@@ -408,10 +423,12 @@ private fun FlightsTab(
                         },
                         onAdd = { addOpen = true },
                         onOpenJourney = onOpenJourney,
-                        onDeleteFlight = { target ->
-                            flightsViewModel.delete(target) {
-                                if (navigator.currentDestination?.contentKey == target.id) {
-                                    scope.launch { navigator.navigateBack() }
+                        onDeleteFlights = { targets ->
+                            targets.forEach { target ->
+                                flightsViewModel.delete(target) {
+                                    if (navigator.currentDestination?.contentKey == target.id) {
+                                        scope.launch { navigator.navigateBack() }
+                                    }
                                 }
                             }
                         },
@@ -485,7 +502,7 @@ private fun FlightsTab(
                                     }
                                 },
                                 onShowTicket = { flight?.let { ticketFlightId = it.id } },
-                                onOpenBoard = { origin, destination -> boardRoute = origin to destination },
+                                onOpenBoard = onOpenBoard,
                                 onShareItinerary = { f ->
                                     container.ics.shareText(
                                         container.ics.itineraryText(f, detailSettings),
@@ -522,15 +539,6 @@ private fun FlightsTab(
                 .align(Alignment.BottomCenter)
                 .padding(16.dp),
         )
-
-        boardRoute?.let { route ->
-            FlightBoardScreen(
-                container = container,
-                initialCode = route.first,
-                destinationCode = route.second,
-                onDismiss = { boardRoute = null },
-            )
-        }
     }
 
     if (addOpen) {
@@ -622,7 +630,7 @@ private fun WalletTab(container: AppContainer) {
     WalletScreen(
         cards = cards,
         onAddCard = viewModel::add,
-        onDeleteCard = viewModel::delete,
+        onDeleteCards = { ids -> ids.forEach(viewModel::delete) },
         onMoveCard = viewModel::move,
     )
 }

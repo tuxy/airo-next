@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.FlightLand
 import androidx.compose.material.icons.filled.FlightTakeoff
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.AirplaneTicket
@@ -66,6 +67,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -769,6 +771,8 @@ private fun BoardSide(
 private fun AircraftCard(flight: Flight) {
     val aircraft = flight.aircraft ?: return
     var photoAspect by remember(aircraft.photoUrl) { mutableStateOf<Float?>(null) }
+    val uriHandler = LocalUriHandler.current
+    val source = aircraft.photoAuthorUrl.ifBlank { aircraft.photoUrl }
     AiroCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column {
             Box(
@@ -796,7 +800,11 @@ private fun AircraftCard(flight: Flight) {
                         model = aircraft.photoUrl,
                         contentDescription = stringResource(R.string.aircraft),
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable(enabled = source.isNotBlank()) {
+                                runCatching { uriHandler.openUri(source) }
+                            },
                         onSuccess = { state ->
                             val size = state.painter.intrinsicSize
                             if (size.width.isFinite() && size.height.isFinite() &&
@@ -806,6 +814,23 @@ private fun AircraftCard(flight: Flight) {
                             }
                         },
                     )
+                    if (source.isNotBlank()) {
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(10.dp)
+                                .clickable { runCatching { uriHandler.openUri(source) } },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ) {
+                            Icon(
+                                Icons.Filled.OpenInNew,
+                                contentDescription = stringResource(R.string.photo_source),
+                                modifier = Modifier.padding(8.dp).size(18.dp),
+                            )
+                        }
+                    }
                 }
             }
             Column(Modifier.padding(16.dp)) {

@@ -110,7 +110,14 @@ existing AiroAPI generic proxy today (no placeholder data). The four-page board
 currently makes four calls; a cached, normalised `/board` contract for
 `airoapi` is specified in `docs/AIROAPI_FLIGHT_BOARD.md`.
 
-### 9. Android 16 live flight update
+### 9. Multi-select and deletion
+
+Long-pressing a flight or wallet card starts a selection. Selected cards use a
+distinct tint/border and check mark. The top bar shows the count plus delete;
+a single selected wallet card can also be moved up/down. System back and the
+board back button close the airport board.
+
+### 10. Android 16 live flight update
 
 On Android 16+ (API 36), an airborne flight gets a promoted ongoing progress
 notification with the route, status and arrival countdown. It is built with
@@ -119,7 +126,7 @@ older the code path is skipped entirely and no channel/notification is created.
 It is refreshed by the background worker and on app launch, and removed when the
 flight lands or is deleted.
 
-### 10. Legacy import
+### 11. Legacy import
 
 On release builds with the same `applicationId`, the app can read the old
 `flight_database` SQLite file, map the v4 columns, preserve ticket barcodes and
