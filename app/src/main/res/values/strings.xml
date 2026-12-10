@@ -551,4 +551,6 @@
     <string name="wallet_lock_desc">Require biometrics or device authentication before opening a card.</string>
     <string name="wallet_lock_title">Unlock wallet</string>
     <string name="wallet_lock_body">Authenticate to view this card.</string>
+    <string name="wallet_advanced">Advanced</string>
+    <string name="wallet_code_type">Code type</string>
 </resources>

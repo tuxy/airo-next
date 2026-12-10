@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +36,9 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Badge
@@ -245,6 +249,7 @@ fun WalletScreen(
                 WalletCarousel(
                     cards = cards,
                     selectedIds = selectedCardIds,
+                    showCodePreview = !requireAuth,
                     onOpen = openCard,
                     onToggleSelection = { card ->
                         selectedCardIds = if (card.id in selectedCardIds) {
@@ -297,6 +302,7 @@ fun WalletScreen(
 private fun WalletCarousel(
     cards: List<WalletCard>,
     selectedIds: Set<Long>,
+    showCodePreview: Boolean,
     onOpen: (WalletCard) -> Unit,
     onToggleSelection: (WalletCard) -> Unit,
     modifier: Modifier = Modifier,
@@ -334,6 +340,7 @@ private fun WalletCarousel(
                 WalletCardFace(
                     card = cards[page],
                     selected = cards[page].id in selectedIds,
+                    showCodePreview = showCodePreview,
                     onClick = {
                         if (selectedIds.isNotEmpty()) {
                             onToggleSelection(cards[page])
@@ -386,6 +393,7 @@ private fun WalletCarousel(
 private fun WalletCardFace(
     card: WalletCard,
     selected: Boolean,
+    showCodePreview: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -478,14 +486,31 @@ private fun WalletCardFace(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    WalletBarcode(
-                        code = card.code,
-                        format = card.format,
-                        modifier = Modifier
-                            .width(112.dp)
-                            .height(64.dp)
-                            .clip(RoundedCornerShape(10.dp)),
-                    )
+                    if (showCodePreview) {
+                        WalletBarcode(
+                            code = card.code,
+                            format = card.format,
+                            modifier = Modifier
+                                .width(112.dp)
+                                .height(64.dp)
+                                .clip(RoundedCornerShape(10.dp)),
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .width(112.dp)
+                                .height(64.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.35f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Filled.Lock,
+                                contentDescription = stringResource(R.string.wallet_lock),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -632,6 +657,8 @@ private fun WalletAddDialog(
     var code by rememberSaveable { mutableStateOf("") }
     var type by rememberSaveable { mutableStateOf(WalletCardType.Loyalty) }
     var format by rememberSaveable { mutableStateOf(WalletCodeFormat.QrCode) }
+    var advancedOpen by rememberSaveable { mutableStateOf(false) }
+    var formatManual by rememberSaveable { mutableStateOf(false) }
     val scanPrompt = stringResource(R.string.wallet_scan_prompt)
     val detectedLabel = stringResource(R.string.wallet_detected_format, format.label())
     val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
@@ -640,6 +667,7 @@ private fun WalletAddDialog(
             code = contents
             val scanned = WalletCodeFormat.fromName(result.formatName)
             format = if (scanned == WalletCodeFormat.Unknown) inferFormat(contents) else scanned
+            formatManual = true
         }
     }
 
@@ -725,7 +753,7 @@ private fun WalletAddDialog(
                         value = code,
                         onValueChange = {
                             code = it
-                            format = inferFormat(it)
+                            if (!formatManual) format = inferFormat(it)
                         },
                         label = { Text(stringResource(R.string.wallet_code_label)) },
                         minLines = 2,
@@ -740,7 +768,35 @@ private fun WalletAddDialog(
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
-                    Spacer(Modifier.height(20.dp))
+                    TextButton(onClick = { advancedOpen = !advancedOpen }) {
+                        Text(stringResource(R.string.wallet_advanced))
+                        Icon(
+                            if (advancedOpen) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                            contentDescription = null,
+                        )
+                    }
+                    if (advancedOpen) {
+                        Text(
+                            text = stringResource(R.string.wallet_code_type),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            WalletCodeFormat.entries
+                                .filter { it != WalletCodeFormat.Unknown }
+                                .forEach { option ->
+                                    FilterChip(
+                                        selected = format == option,
+                                        onClick = {
+                                            format = option
+                                            formatManual = true
+                                        },
+                                        label = { Text(option.label()) },
+                                    )
+                                }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
                     Button(
                         onClick = { onSave(type, name, "", code, format) },
                         enabled = name.isNotBlank() && code.isNotBlank(),
