@@ -1,11 +1,11 @@
 package com.tuxy.airo.feature.wallet
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,11 +21,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -57,7 +56,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -92,6 +90,7 @@ import com.tuxy.airo.ui.components.EmptyState
 import com.tuxy.airo.ui.components.SegmentedTabs
 import com.tuxy.airo.ui.components.WalletBarcode
 import kotlinx.coroutines.launch
+import kotlin.math.absoluteValue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -259,47 +258,54 @@ private fun WalletCarousel(
     onToggleSelection: (WalletCard) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val listState = rememberLazyListState()
-    val focusedIndex by remember {
-        derivedStateOf { listState.firstVisibleItemIndex }
+    val pagerState = rememberPagerState(pageCount = { cards.size })
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(cards.size) {
+        if (cards.isNotEmpty() && pagerState.currentPage > cards.lastIndex) {
+            pagerState.scrollToPage(cards.lastIndex)
+        }
     }
 
-    Box(modifier.fillMaxSize()) {
-        LazyColumn(
-            state = listState,
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val horizontal = 22.dp
+        val cardWidth = minOf(maxWidth - horizontal * 2, 420.dp)
+        val cardHeight = cardWidth / 1.55f
+        val pageHeight = cardHeight + 16.dp
+        val verticalPadding = ((maxHeight - pageHeight) / 2).coerceAtLeast(12.dp)
+
+        VerticalPager(
+            state = pagerState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 10.dp, bottom = 126.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            flingBehavior = rememberSnapFlingBehavior(lazyListState = listState),
-        ) {
-            itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
-                val focused = index == focusedIndex
-                val alpha by animateFloatAsState(
-                    targetValue = if (focused || selectedIds.isNotEmpty()) 1f else 0.52f,
-                    label = "walletCardAlpha",
-                )
-                val scale by animateFloatAsState(
-                    targetValue = if (focused || selectedIds.isNotEmpty()) 1f else 0.93f,
-                    label = "walletCardScale",
-                )
+            contentPadding = PaddingValues(vertical = verticalPadding),
+            pageSpacing = 0.dp,
+            pageSize = PageSize.Fixed(pageHeight),
+            beyondViewportPageCount = 1,
+        ) { page ->
+            val offset = ((pagerState.currentPage - page) +
+                pagerState.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
+            Box(
+                modifier = Modifier.fillMaxSize().padding(horizontal = horizontal),
+                contentAlignment = Alignment.Center,
+            ) {
                 WalletCardFace(
-                    card = card,
-                    selected = card.id in selectedIds,
+                    card = cards[page],
+                    selected = cards[page].id in selectedIds,
                     onClick = {
                         if (selectedIds.isNotEmpty()) {
-                            onToggleSelection(card)
+                            onToggleSelection(cards[page])
                         } else {
-                            onOpen(card)
+                            onOpen(cards[page])
                         }
                     },
-                    onLongClick = { onToggleSelection(card) },
+                    onLongClick = { onToggleSelection(cards[page]) },
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .width(cardWidth)
                         .aspectRatio(1.55f)
                         .graphicsLayer {
-                            this.alpha = alpha
-                            scaleX = scale
-                            scaleY = scale
+                            scaleX = 1f - offset * 0.055f
+                            scaleY = 1f - offset * 0.055f
+                            alpha = 1f - offset * 0.45f
                         },
                 )
             }
