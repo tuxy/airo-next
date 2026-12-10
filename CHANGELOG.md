@@ -54,6 +54,9 @@ the repository and the local `dist/` builds.
   containment; the aircraft photo opens its source.
 - Flights and wallet cards support multi-select, distinct selected styling and
   multi-delete; delete copy no longer asks a question.
+- Airport board uses a native slide/fade screen transition and is fully
+  swipeable across both airports and both directions.
+- Journey has an interactive all-flights MapLibre map.
 
 ### Changed
 

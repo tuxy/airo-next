@@ -29,8 +29,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -40,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tuxy.airo.R
 import com.tuxy.airo.core.model.CountedLabel
+import com.tuxy.airo.core.model.Flight
 import com.tuxy.airo.core.model.RouteCount
 import com.tuxy.airo.core.model.TravelStats
 import com.tuxy.airo.core.time.AiroTime
@@ -47,17 +50,26 @@ import com.tuxy.airo.data.prefs.Settings
 import com.tuxy.airo.ui.components.AiroCard
 import com.tuxy.airo.ui.components.AiroTopBar
 import com.tuxy.airo.ui.components.EmptyState
+import com.tuxy.airo.ui.components.JourneyMap
 import java.text.NumberFormat
 import kotlin.math.roundToInt
 
 @Composable
 fun StatsScreen(
     stats: TravelStats,
+    flights: List<Flight>,
     settings: Settings,
     selectedYear: Int?,
     onSelectYear: (Int?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val mapFlights = remember(flights, selectedYear) {
+        flights.filter { flight ->
+            !flight.isUpcoming() &&
+                (selectedYear == null || flight.localDeparture.year == selectedYear) &&
+                flight.hasCoordinates
+        }
+    }
     Column(modifier.fillMaxSize()) {
         AiroTopBar(
             title = stringResource(R.string.travel_stats),
@@ -105,6 +117,19 @@ fun StatsScreen(
             } else {
                 item("hero") {
                     JourneyHero(stats)
+                }
+                if (mapFlights.isNotEmpty()) {
+                    item("map") {
+                        AiroCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                            JourneyMap(
+                                flights = mapFlights,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(300.dp)
+                                    .clip(MaterialTheme.shapes.large),
+                            )
+                        }
+                    }
                 }
                 item("metrics") {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -56,7 +56,8 @@ Derived entirely on-device from flown flights:
 - countries, airports and airlines;
 - top airlines/airports and favourite routes;
 - yearly summaries;
-- an indicative CO₂e estimate.
+- an indicative CO₂e estimate;
+- an interactive all-flights map with pan/zoom and every flown route.
 
 No account, no cloud sync, no analytics.
 

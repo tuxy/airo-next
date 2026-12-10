@@ -1,6 +1,13 @@
 package com.tuxy.airo.feature.shell
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -209,13 +216,34 @@ fun AiroRoot(container: AppContainer, initialFlightId: Long? = null) {
                 selectTab(0)
             }
 
-            boardRoute?.let { route ->
-                FlightBoardScreen(
-                    container = container,
-                    initialCode = route.first,
-                    destinationCode = route.second,
-                    onDismiss = { boardRoute = null },
-                )
+            AnimatedContent(
+                targetState = boardRoute,
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = {
+                    (
+                        slideIntoContainer(
+                            AnimatedContentTransitionScope.SlideDirection.Start,
+                            animationSpec = tween(320, easing = FastOutSlowInEasing),
+                        ) + fadeIn(tween(180))
+                    ).togetherWith(
+                        slideOutOfContainer(
+                            AnimatedContentTransitionScope.SlideDirection.Start,
+                            animationSpec = tween(320, easing = FastOutSlowInEasing),
+                        ) + fadeOut(tween(180)),
+                    )
+                },
+                label = "airportBoard",
+            ) { route ->
+                if (route == null) {
+                    Box(Modifier.fillMaxSize())
+                } else {
+                    FlightBoardScreen(
+                        container = container,
+                        initialCode = route.first,
+                        destinationCode = route.second,
+                        onDismiss = { boardRoute = null },
+                    )
+                }
             }
             }
         }
@@ -609,10 +637,12 @@ private fun StatsTab(container: AppContainer) {
         },
     )
     val stats by viewModel.stats.collectAsStateWithLifecycle()
+    val flights by viewModel.flights.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val year by viewModel.selectedYearState.collectAsStateWithLifecycle()
     StatsScreen(
         stats = stats,
+        flights = flights,
         settings = settings,
         selectedYear = year,
         onSelectYear = viewModel::selectYear,

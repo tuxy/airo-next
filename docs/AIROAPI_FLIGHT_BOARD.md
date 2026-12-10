@@ -1,5 +1,19 @@
 # Airport board endpoint — proposal
 
+> **Implementation status (current `src/lib.rs`)**
+>
+> - `GET /board?airports=...` is implemented and returns both directions for
+>   1–4 airports in one normalized, cached payload.
+> - `GET /board/{iata}?direction=departures|arrivals` is implemented for
+>   single-direction consumers.
+> - `LONG_CACHE` (default `3600` s) controls `/flights/Number/*path`;
+>   `SHORT_CACHE` (default `900` s) controls `/flights/Airports/*path`,
+>   `/board` and `/board/{iata}`. Both are Worker vars in `wrangler.toml`.
+> - `/flights/Airports/*path` now goes through the cache as well; its path,
+>   query and response body remain backwards compatible.
+> - The `120 s` TTL in the original proposal below is superseded by the
+>   configurable `SHORT_CACHE` (default `900` s).
+
 ## Status in Airo 2
 
 The app is **not using placeholder data**. `FlightApi.getBoard` calls the existing
@@ -9,9 +23,10 @@ public AiroAPI generic proxy with real AeroDataBox FIDS responses:
 GET /flights/Airports/iata/{IATA}/{fromLocal}/{toLocal}?direction=Departure&withCancelled=true
 ```
 
-That works, but it is four independent, uncached, unnormalised calls for one
-board screen (departure airport × arrival airport × departures × arrivals).
-The proposal below adds a dedicated, cached board contract.
+That works, but at the time of writing it was four independent, uncached,
+unnormalised calls for one board screen (departure airport × arrival airport ×
+departures × arrivals). The proposal below adds a dedicated, cached board
+contract.
 
 ## Why
 
@@ -24,10 +39,10 @@ GET /flights/Airports/iata/{IATA}/{fromLocal}/{toLocal}?direction=Departure&with
 
 That route is useful, but for a board it has three problems:
 
-1. **Every page load is a billable upstream call.** `/flights/Airports/*path`
-   goes straight to `fetch_no_cache`.
-2. **No validation.** The caller can ask for any window; AeroDataBox rejects
-   periods longer than 12 hours, but the worker only forwards the error.
+1. **Every page load was a billable upstream call.** `/flights/Airports/*path`
+   went straight to `fetch_no_cache` (it now uses `SHORT_CACHE`).
+2. **No validation.** The caller could ask for any window; AeroDataBox rejects
+   periods longer than 12 hours, but the worker only forwarded the error.
 3. **The app consumes AeroDataBox's full FIDS shape.** A board only needs time,
    flight, counterpart airport, status, gate/terminal and aircraft. A smaller,
    stable contract makes caching and future providers easier.
@@ -49,13 +64,20 @@ GET /board/{iata}?direction=departures|arrivals&from=YYYY-MM-DDTHH:mm&to=YYYY-MM
 
 - `iata`: exactly three ASCII letters. Reject anything else with `400`.
 - `direction`: `departures` (default) or `arrivals`.
-- `from` / `to`: **airport-local** times, matching AeroDataBox. If omitted,
-  default to the next 6 hours in UTC; the app always sends explicit local times.
+- `from` / `to`: **airport-local** times, matching AeroDataBox. If both are
+  omitted, default to the next 6 hours in UTC; the app always sends explicit
+  local times. Supplying only one is a `400`. A batch applies the same
+  wall-clock window to every airport; for airports in different time zones this
+  is not the same absolute window, so use `/board/{iata}` when exact absolute
+  alignment is required.
 - Window must be positive and `<= 12 h`, otherwise `400` with
   `{"error":"window must be between 1 minute and 12 hours"}`.
-- Cache key is the full normalized URL. TTL `120 s` (a board is live data).
-  Set `Cache-Control: public, s-maxage=120, stale-while-revalidate=60`.
-- Keep `/flights/Airports/*path` unchanged for the current app/releases.
+- Cache key is the full normalized URL. TTL is `SHORT_CACHE` (default `900` s,
+  configurable). Set `Cache-Control: public, s-maxage=<SHORT_CACHE>,
+  stale-while-revalidate=<min(60, SHORT_CACHE)>`.
+- Keep the `/flights/Airports/*path` path, query and response body unchanged for
+  the current app/releases; the implementation now caches that route with
+  `SHORT_CACHE` instead of calling the upstream on every request.
 
 Response for `/board?airports=SIN,LHR`:
 
@@ -84,21 +106,18 @@ A single flight object:
 
 ```json
 {
-    {
-      "number": "SQ 318",
-      "airline": { "name": "Singapore Airlines", "iata": "SQ" },
-      "counterpart": { "iata": "LHR", "name": "London Heathrow", "city": "London" },
-      "scheduled": { "utc": "2026-12-10T04:45:00Z", "local": "2026-12-10T12:45:00+08:00" },
-      "estimated": { "utc": "2026-12-10T04:50:00Z", "local": "2026-12-10T12:50:00+08:00" },
-      "status": "Expected",
-      "terminal": "3",
-      "gate": "A12",
-      "checkInDesk": "5",
-      "aircraft": { "model": "Boeing 777-300ER", "reg": "9V-SWQ" },
-      "isCargo": false,
-      "codeshareStatus": "IsOperator"
-    }
-  ]
+  "number": "SQ 318",
+  "airline": { "name": "Singapore Airlines", "iata": "SQ" },
+  "counterpart": { "iata": "LHR", "name": "London Heathrow", "city": "London" },
+  "scheduled": { "utc": "2026-12-10T04:45:00Z", "local": "2026-12-10T12:45:00+08:00" },
+  "estimated": { "utc": "2026-12-10T04:50:00Z", "local": "2026-12-10T12:50:00+08:00" },
+  "status": "Expected",
+  "terminal": "3",
+  "gate": "A12",
+  "checkInDesk": "5",
+  "aircraft": { "model": "Boeing 777-300ER", "reg": "9V-SWQ" },
+  "isCargo": false,
+  "codeshareStatus": "IsOperator"
 }
 ```
 
@@ -107,6 +126,11 @@ above is the recommended contract for the dedicated endpoint because it keeps
 the four-page board to one request and hides provider-specific fields.
 
 ## Minimal Rust change
+
+> The snippet below is illustrative and predates the final implementation. The
+> shipped code reads `SHORT_CACHE`/`LONG_CACHE` from the Worker env, validates
+> `direction` strictly, caches only successful 2xx responses, and adds
+> `public`/`stale-while-revalidate`/CORS headers in one helper.
 
 Add a cached, validated board route next to the existing routes. The current
 `fetch_and_cache` already does the cache work; the new part is validation and a
@@ -220,4 +244,34 @@ curl -sSI "https://airoapi.tuxy.stream/board/SIN?direction=departures&from=2026-
 ```
 
 Expected: `200` on the valid window, `400` on the 24-hour window, and
-`Cache-Control: ... s-maxage=120 ...`.
+`Cache-Control: ... s-maxage=<SHORT_CACHE> ...` (`900` by default).
+
+## Implementation notes
+
+- **Env vars** (Worker vars in `wrangler.toml`):
+  - `LONG_CACHE` — flight status/number cache, default `3600` seconds.
+  - `SHORT_CACHE` — airport FIDS and board cache, default `900` seconds.
+  - Parsing: trim, parse as positive `u32`; missing/empty/non-numeric/zero/
+    overflow falls back to the default. Values are read per request.
+- **Upstream calls on a board cache miss:** two FIDS calls per airport
+  (`direction=Departure` and `direction=Arrival`). A two-airport screen is four
+  billable calls, matching the current client's four-call pattern; a
+  four-airport board is eight. The merged normalized response is cached under
+  the canonical board URL, so repeat requests inside the TTL make no upstream
+  calls.
+- **`/board/{iata}` response** is `{"airport": {...}, "direction":
+  "departures"|"arrivals", "flights": [...], "window": {...}, "updatedAt":
+  "..."}`.
+- **Airport metadata** (`name`, `timeZone`) is collected best-effort from the
+  counterpart airport embedded in each FIDS row. For a single-airport board
+  there is no counterpart, so the name falls back to the IATA code and
+  `timeZone` is `null`; a future revision can add a separately cached airport
+  info call if exact names are required for single-airport boards.
+- **Cache safety:** only 2xx upstream responses are stored. Validation errors
+  and upstream/auth/5xx failures use `cache-control: no-store`; board upstream
+  failures return `502` (no partial payload), so a client retry can populate the
+  cache once the provider recovers.
+- **Backwards compatibility:** `/flights/Number/*path` and
+  `/flights/Airports/*path` keep their paths, forwarded query parameters and
+  bodies. The only observable change is the added cache and headers.
+
