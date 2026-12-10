@@ -34,7 +34,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -131,14 +130,20 @@ fun AiroLogo(
     modifier: Modifier = Modifier,
     size: androidx.compose.ui.unit.Dp = 40.dp,
 ) {
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    Image(
-        painter = painterResource(
-            if (dark) R.drawable.ic_airo_logo else R.drawable.ic_airo_logo_light,
-        ),
-        contentDescription = stringResource(R.string.airo_logo),
-        modifier = modifier.size(size),
-    )
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(androidx.compose.ui.graphics.Color(0xFF0E2A3D)),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_airo_wing),
+            contentDescription = stringResource(R.string.airo_logo),
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            modifier = Modifier.fillMaxSize().padding(size * 0.12f),
+        )
+    }
 }
 
 @Composable

@@ -133,6 +133,7 @@ fun SettingsScreen(
     onSetTemperature: (TemperatureUnit) -> Unit,
     onSetDateOrder: (DateOrder) -> Unit,
     onSetIncludeTickets: (Boolean) -> Unit,
+    onSetWalletLock: (Boolean) -> Unit,
     onTestConnection: () -> Unit,
     onRefreshNow: () -> Unit,
     onExportBackup: (Uri, Boolean) -> Unit,
@@ -605,6 +606,12 @@ fun SettingsScreen(
                             subtitle = stringResource(R.string.backup_include_tickets_desc),
                             checked = settings.includeTicketsInBackup,
                             onCheckedChange = onSetIncludeTickets,
+                        )
+                        SettingSwitch(
+                            title = stringResource(R.string.wallet_lock),
+                            subtitle = stringResource(R.string.wallet_lock_desc),
+                            checked = settings.walletBiometricLock,
+                            onCheckedChange = onSetWalletLock,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(

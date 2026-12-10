@@ -81,9 +81,9 @@ fun JourneyMap(
                     view.getMapAsync { mapLibreMap ->
                         map = mapLibreMap
                         mapLibreMap.uiSettings.apply {
-                            isScrollGesturesEnabled = true
-                            isZoomGesturesEnabled = true
-                            isDoubleTapGesturesEnabled = true
+                            isScrollGesturesEnabled = false
+                            isZoomGesturesEnabled = false
+                            isDoubleTapGesturesEnabled = false
                             isTiltGesturesEnabled = false
                             isRotateGesturesEnabled = false
                             isAttributionEnabled = false
@@ -123,10 +123,16 @@ fun JourneyMap(
 
     }
 
-    LaunchedEffect(styleReady, flights) {
+    LaunchedEffect(styleReady, flights, dark) {
         if (!styleReady) return@LaunchedEffect
         val mapLibreMap = map ?: return@LaunchedEffect
-        drawJourney(mapLibreMap, currentFlights, context)
+        if (styleJson != null) {
+            mapLibreMap.setStyle(Style.Builder().fromJson(styleJson)) {
+                drawJourney(mapLibreMap, currentFlights, context)
+            }
+        } else {
+            drawJourney(mapLibreMap, currentFlights, context)
+        }
     }
 
     DisposableEffect(lifecycleOwner) {

@@ -547,4 +547,8 @@
         <item quantity="one">%d flight will be removed.</item>
         <item quantity="other">%d flights will be removed.</item>
     </plurals>
+    <string name="wallet_lock">Lock wallet cards</string>
+    <string name="wallet_lock_desc">Require biometrics or device authentication before opening a card.</string>
+    <string name="wallet_lock_title">Unlock wallet</string>
+    <string name="wallet_lock_body">Authenticate to view this card.</string>
 </resources>

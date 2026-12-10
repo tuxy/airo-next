@@ -201,7 +201,7 @@ fun AiroRoot(container: AppContainer, initialFlightId: Long? = null) {
                             state = rootPager,
                             modifier = Modifier.fillMaxSize(),
                             beyondViewportPageCount = if (compact) 1 else 0,
-                            userScrollEnabled = compact && tab != RootTab.Journey.ordinal,
+                            userScrollEnabled = compact,
                         ) { index ->
                             RootContent(
                                 tab = RootTab.entries[index],
@@ -278,17 +278,10 @@ private fun AiroNavigationRail(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         header = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                com.tuxy.airo.ui.components.AiroLogo(
                     modifier = Modifier.padding(vertical = 12.dp),
-                ) {
-                    com.tuxy.airo.ui.components.AiroLogo(
-                        modifier = Modifier.padding(8.dp),
-                        size = 32.dp,
-                    )
-                }
+                    size = 48.dp,
+                )
                 if (onAdd != null) {
                     FloatingActionButton(
                         onClick = onAdd,
@@ -687,8 +680,11 @@ private fun WalletTab(
         },
     )
     val cards by viewModel.cards.collectAsStateWithLifecycle()
+    val appSettings by container.settings.settings
+        .collectAsStateWithLifecycle(initialValue = Settings())
     WalletScreen(
         cards = cards,
+        requireAuth = appSettings.walletBiometricLock,
         addSignal = addSignal,
         isSelected = isSelected,
         onAddCard = viewModel::add,
@@ -749,6 +745,7 @@ private fun SettingsTab(container: AppContainer) {
         onSetTemperature = viewModel::setTemperatureUnit,
         onSetDateOrder = viewModel::setDateOrder,
         onSetIncludeTickets = viewModel::setIncludeTickets,
+        onSetWalletLock = viewModel::setWalletBiometricLock,
         onTestConnection = viewModel::testConnection,
         onRefreshNow = viewModel::refreshNow,
         onExportBackup = viewModel::exportBackup,

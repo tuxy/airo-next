@@ -18,6 +18,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -279,7 +280,10 @@ private fun BoardPage(
             else -> {
                 val board = state.board!!
                 LazyColumn(Modifier.fillMaxSize()) {
-                    items(board.flights, key = { "${it.number}-${it.scheduledAt}" }) { flight ->
+                    itemsIndexed(
+                        items = board.flights,
+                        key = { index, flight -> "$index-${flight.number}-${flight.scheduledAt}" },
+                    ) { _, flight ->
                         BoardRow(
                             flight = flight,
                             zone = zone,

@@ -78,7 +78,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import android.app.Activity
+import android.app.KeyguardManager
+import android.content.Context
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -106,12 +110,44 @@ fun WalletScreen(
     ) -> Unit,
     onDeleteCards: (List<Long>) -> Unit,
     onMoveCard: (Long, Int) -> Unit,
+    requireAuth: Boolean = false,
     addSignal: Int = 0,
     isSelected: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     var addOpen by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf<WalletCard?>(null) }
+    var pendingAuthCard by remember { mutableStateOf<WalletCard?>(null) }
+    val authTitle = stringResource(R.string.wallet_lock_title)
+    val authBody = stringResource(R.string.wallet_lock_body)
+    val authLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            pendingAuthCard?.let { selected = it }
+        }
+        pendingAuthCard = null
+    }
+    val openCard: (WalletCard) -> Unit = { card ->
+        when {
+            !requireAuth -> selected = card
+            else -> {
+                val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+                if (keyguard == null || !keyguard.isDeviceSecure) {
+                    selected = card
+                } else {
+                    val intent = keyguard.createConfirmDeviceCredentialIntent(authTitle, authBody)
+                    if (intent == null) {
+                        selected = card
+                    } else {
+                        pendingAuthCard = card
+                        authLauncher.launch(intent)
+                    }
+                }
+            }
+        }
+    }
     LaunchedEffect(addSignal) {
         if (addSignal > 0 && isSelected) addOpen = true
     }
@@ -209,7 +245,7 @@ fun WalletScreen(
                 WalletCarousel(
                     cards = cards,
                     selectedIds = selectedCardIds,
-                    onOpen = { selected = it },
+                    onOpen = openCard,
                     onToggleSelection = { card ->
                         selectedCardIds = if (card.id in selectedCardIds) {
                             selectedCardIds - card.id
@@ -414,9 +450,10 @@ private fun WalletCardFace(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (card.subtitle.isNotBlank()) {
+                val cardSubtitle = sanitizedSubtitle(card)
+                if (cardSubtitle.isNotBlank()) {
                     Text(
-                        text = card.subtitle,
+                        text = cardSubtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -503,9 +540,10 @@ private fun WalletCardDialog(
                             text = card.title,
                             style = MaterialTheme.typography.headlineSmall,
                         )
-                        if (card.subtitle.isNotBlank()) {
+                        val cardSubtitle = sanitizedSubtitle(card)
+                        if (cardSubtitle.isNotBlank()) {
                             Text(
-                                text = card.subtitle,
+                                text = cardSubtitle,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -770,5 +808,15 @@ private fun WalletCodeFormat.label(): String = when (this) {
 
 private fun maskedCode(code: String): String {
     val compact = code.replace("\n", "").trim()
-    return if (compact.length > 8) "•••• ${compact.takeLast(4)}" else compact
+    return if (compact.length > 4) "•••• ${compact.takeLast(4)}" else "••••"
+}
+
+private fun sanitizedSubtitle(card: WalletCard): String {
+    return card.subtitle.split("·")
+        .map { it.trim() }
+        .filterNot { part ->
+            val digits = part.filter(Char::isDigit)
+            digits.isNotEmpty() && part.all { it.isDigit() || it.isWhitespace() }
+        }
+        .joinToString(" · ")
 }

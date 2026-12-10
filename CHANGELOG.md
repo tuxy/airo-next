@@ -96,3 +96,10 @@ the repository and the local `dist/` builds.
 - Next-up is now a swipeable flight-stages card (check-in, boarding, take-off, landing).
 - Calendar adds use the system insert flow directly instead of sharing an .ics file.
 - Added light and dark original-wing launcher/in-app icons.
+
+- Fixed the flight-board crash caused by duplicate LazyColumn keys and filtered stale FIDS rows / implausible multi-hour revisions.
+- Board header now shows only the local window; removed the ambiguous terminal/gate line.
+- Reverted the logo asset and fixed the in-app container clipping/centering instead.
+- Journey map is intentionally static so root pager swiping works reliably.
+- Wallet cards mask every code and hide numeric subtitles; optional device-auth lock added in Settings.
+- Flight stages card no longer has a title or Swipe hint.

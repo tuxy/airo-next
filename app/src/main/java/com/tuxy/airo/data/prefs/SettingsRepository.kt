@@ -42,6 +42,7 @@ data class Settings(
     val temperatureUnit: TemperatureUnit = TemperatureUnit.Celsius,
     val dateOrder: DateOrder = DateOrder.System,
     val includeTicketsInBackup: Boolean = false,
+    val walletBiometricLock: Boolean = false,
     val legacyImportHandled: Boolean = false,
     val recentFlights: List<String> = emptyList(),
 ) {
@@ -92,6 +93,7 @@ class SettingsRepository(context: Context) {
         val dateOrder = stringPreferencesKey("date_order")
 
         val includeTickets = booleanPreferencesKey("backup_tickets")
+        val walletLock = booleanPreferencesKey("wallet_lock")
         val legacyImportHandled = booleanPreferencesKey("legacy_import_handled")
         val recentFlights = stringPreferencesKey("recent_flights")
 
@@ -133,6 +135,7 @@ class SettingsRepository(context: Context) {
                 else -> DateOrder.System
             },
             includeTicketsInBackup = prefs[Keys.includeTickets] ?: false,
+            walletBiometricLock = prefs[Keys.walletLock] ?: false,
             legacyImportHandled = prefs[Keys.legacyImportHandled] ?: false,
             recentFlights = prefs[Keys.recentFlights]
                 .orEmpty()
@@ -211,6 +214,8 @@ class SettingsRepository(context: Context) {
     )
 
     suspend fun setIncludeTicketsInBackup(enabled: Boolean) = edit(Keys.includeTickets, enabled)
+
+    suspend fun setWalletBiometricLock(enabled: Boolean) = edit(Keys.walletLock, enabled)
 
     suspend fun markLegacyImportHandled() = edit(Keys.legacyImportHandled, true)
 

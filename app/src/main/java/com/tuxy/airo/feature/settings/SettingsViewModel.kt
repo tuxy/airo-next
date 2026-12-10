@@ -127,6 +127,8 @@ class SettingsViewModel(
 
     fun setIncludeTickets(enabled: Boolean) = edit { it.setIncludeTicketsInBackup(enabled) }
 
+    fun setWalletBiometricLock(enabled: Boolean) = edit { it.setWalletBiometricLock(enabled) }
+
     fun testConnection() {
         if (_isTesting.value) return
         viewModelScope.launch {

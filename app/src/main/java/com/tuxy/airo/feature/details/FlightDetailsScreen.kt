@@ -551,19 +551,6 @@ private fun NextActionCard(flight: Flight, settings: Settings, now: Instant) {
     val pager = rememberPagerState(initialPage = current) { stages.size }
     AiroCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.flight_stages).uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = stringResource(R.string.swipe_for_stages),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline,
-                )
-            }
             HorizontalPager(
                 state = pager,
                 modifier = Modifier.fillMaxWidth().height(108.dp),
