@@ -57,6 +57,10 @@ the repository and the local `dist/` builds.
 - Airport board uses a native slide/fade screen transition and is fully
   swipeable across both airports and both directions.
 - Journey has an interactive all-flights MapLibre map.
+- Restored the original Airo wing mark with a recolored background across the
+  app and adaptive launcher icon.
+- Wallet cards sit next to each other with focused scaling/opacity and edge
+  fades instead of a paged carousel with background peeks.
 
 ### Changed
 

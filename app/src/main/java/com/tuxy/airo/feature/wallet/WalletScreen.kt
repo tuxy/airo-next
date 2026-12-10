@@ -1,5 +1,6 @@
 package com.tuxy.airo.feature.wallet
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -15,16 +16,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.VerticalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,6 +57,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,7 +92,6 @@ import com.tuxy.airo.ui.components.EmptyState
 import com.tuxy.airo.ui.components.SegmentedTabs
 import com.tuxy.airo.ui.components.WalletBarcode
 import kotlinx.coroutines.launch
-import kotlin.math.absoluteValue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -259,105 +259,77 @@ private fun WalletCarousel(
     onToggleSelection: (WalletCard) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val pagerState = rememberPagerState(pageCount = { cards.size })
-    val scope = rememberCoroutineScope()
-
-    LaunchedEffect(cards.size) {
-        if (cards.isNotEmpty() && pagerState.currentPage > cards.lastIndex) {
-            pagerState.scrollToPage(cards.lastIndex)
-        }
+    val listState = rememberLazyListState()
+    val focusedIndex by remember {
+        derivedStateOf { listState.firstVisibleItemIndex }
     }
 
     Box(modifier.fillMaxSize()) {
-        VerticalPager(
-            state = pagerState,
-            contentPadding = PaddingValues(0.dp),
-            pageSpacing = 0.dp,
+        LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
-        ) { page ->
-            val offset = (pagerState.currentPage - page) +
-                pagerState.currentPageOffsetFraction
-            val scale = 1f - (offset.absoluteValue.coerceIn(0f, 1f) * 0.04f)
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Box(
+            contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 10.dp, bottom = 126.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            flingBehavior = rememberSnapFlingBehavior(lazyListState = listState),
+        ) {
+            itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
+                val focused = index == focusedIndex
+                val alpha by animateFloatAsState(
+                    targetValue = if (focused || selectedIds.isNotEmpty()) 1f else 0.52f,
+                    label = "walletCardAlpha",
+                )
+                val scale by animateFloatAsState(
+                    targetValue = if (focused || selectedIds.isNotEmpty()) 1f else 0.93f,
+                    label = "walletCardScale",
+                )
+                WalletCardFace(
+                    card = card,
+                    selected = card.id in selectedIds,
+                    onClick = {
+                        if (selectedIds.isNotEmpty()) {
+                            onToggleSelection(card)
+                        } else {
+                            onOpen(card)
+                        }
+                    },
+                    onLongClick = { onToggleSelection(card) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 22.dp)
-                        .widthIn(max = 380.dp)
-                        .aspectRatio(1.52f),
-                ) {
-                    val previous = cards.getOrNull(page - 1)
-                    val next = cards.getOrNull(page + 1)
-                    if (previous != null) {
-                        WalletStackPeek(
-                            card = previous,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .offset(y = (-14).dp)
-                                .graphicsLayer { scaleX = 0.96f; scaleY = 0.96f },
-                            onClick = {
-                                scope.launch { pagerState.animateScrollToPage(page - 1) }
-                            },
-                        )
-                    }
-                    if (next != null) {
-                        WalletStackPeek(
-                            card = next,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .offset(y = 14.dp)
-                                .graphicsLayer { scaleX = 0.96f; scaleY = 0.96f },
-                            onClick = {
-                                scope.launch { pagerState.animateScrollToPage(page + 1) }
-                            },
-                        )
-                    }
-                    WalletCardFace(
-                        card = cards[page],
-                        selected = cards[page].id in selectedIds,
-                        onClick = {
-                            if (selectedIds.isNotEmpty()) {
-                                onToggleSelection(cards[page])
-                            } else {
-                                onOpen(cards[page])
-                            }
-                        },
-                        onLongClick = { onToggleSelection(cards[page]) },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                scaleX = scale
-                                scaleY = scale
-                                alpha = 0.72f + 0.28f * scale
-                            },
-                    )
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 84.dp),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            repeat(cards.size) { index ->
-                val active = index == pagerState.currentPage
-                Box(
-                    Modifier
-                        .size(if (active) 8.dp else 6.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (active) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.outlineVariant,
-                        )
-                        .clickable {
-                            scope.launch { pagerState.animateScrollToPage(index) }
+                        .aspectRatio(1.55f)
+                        .graphicsLayer {
+                            this.alpha = alpha
+                            scaleX = scale
+                            scaleY = scale
                         },
                 )
             }
         }
+
+        // Fade the stack into the top bar and the navigation bar rather than
+        // ending it against a hard edge.
+        val background = MaterialTheme.colorScheme.background
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(80.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(background, background.copy(alpha = 0f)),
+                    ),
+                ),
+        )
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(130.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(background.copy(alpha = 0f), background),
+                    ),
+                ),
+        )
     }
 }
 
