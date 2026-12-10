@@ -47,6 +47,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +59,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -98,6 +102,18 @@ fun AddFlightDialog(
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var selectedDate by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+    val fabScale by animateFloatAsState(
+        targetValue = if (entered) 1f else 0.72f,
+        animationSpec = tween(220),
+        label = "addFlightExpand",
+    )
+    val fabAlpha by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = tween(160),
+        label = "addFlightFade",
+    )
     val focusRequester = remember { FocusRequester() }
 
     val today = LocalDate.now()
@@ -128,7 +144,13 @@ fun AddFlightDialog(
                 .widthIn(max = 620.dp)
                 .fillMaxWidth(0.95f)
                 .heightIn(max = 720.dp)
-                .imePadding(),
+                .imePadding()
+                .graphicsLayer {
+                    scaleX = fabScale
+                    scaleY = fabScale
+                    alpha = fabAlpha
+                    transformOrigin = TransformOrigin(1f, 1f)
+                },
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
         ) {

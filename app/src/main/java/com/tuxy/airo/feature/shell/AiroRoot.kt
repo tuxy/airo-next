@@ -3,9 +3,12 @@ package com.tuxy.airo.feature.shell
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -85,6 +88,7 @@ import com.tuxy.airo.feature.add.AddFlightViewModel
 import com.tuxy.airo.feature.details.DetailsNotice
 import com.tuxy.airo.feature.details.DetailsViewModel
 import com.tuxy.airo.feature.details.FlightDetailsScreen
+import com.tuxy.airo.feature.details.LiveAircraftDialog
 import com.tuxy.airo.feature.flights.FlightsNotice
 import com.tuxy.airo.feature.flights.FlightsScreen
 import com.tuxy.airo.feature.flights.FlightsViewModel
@@ -108,7 +112,11 @@ private enum class RootTab(val labelRes: Int) {
 }
 
 @Composable
-fun AiroRoot(container: AppContainer, initialFlightId: Long? = null) {
+fun AiroRoot(
+    container: AppContainer,
+    initialFlightId: Long? = null,
+    initialTab: Int = 0,
+) {
     val settings by container.settings.settings
         .collectAsStateWithLifecycle(initialValue = Settings())
 
@@ -126,9 +134,12 @@ fun AiroRoot(container: AppContainer, initialFlightId: Long? = null) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact = maxWidth < 600.dp
             val expanded = maxWidth >= 840.dp
-            var tab by rememberSaveable { mutableStateOf(0) }
+            var tab by rememberSaveable { mutableStateOf(initialTab.coerceIn(0, RootTab.entries.lastIndex)) }
             var addSignal by remember { mutableStateOf(0) }
-            val rootPager = rememberPagerState(pageCount = { RootTab.entries.size })
+            val rootPager = rememberPagerState(
+                initialPage = initialTab.coerceIn(0, RootTab.entries.lastIndex),
+                pageCount = { RootTab.entries.size },
+            )
             val rootScope = rememberCoroutineScope()
 
             fun selectTab(index: Int) {
@@ -282,10 +293,14 @@ private fun AiroNavigationRail(
                     modifier = Modifier.padding(vertical = 12.dp),
                     size = 48.dp,
                 )
-                if (onAdd != null) {
+                AnimatedVisibility(
+                    visible = onAdd != null,
+                    enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.82f),
+                    exit = fadeOut(tween(90)) + scaleOut(targetScale = 0.82f),
+                    modifier = Modifier.padding(bottom = 10.dp),
+                ) {
                     FloatingActionButton(
-                        onClick = onAdd,
-                        modifier = Modifier.padding(bottom = 10.dp),
+                        onClick = { onAdd?.invoke() },
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     ) {
@@ -366,6 +381,7 @@ private fun FlightsTab(
 
     var addOpen by rememberSaveable { mutableStateOf(false) }
     var boardRoute by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
+    var liveFlight by remember { mutableStateOf<Flight?>(null) }
     BackHandler(enabled = boardRoute != null) { boardRoute = null }
     LaunchedEffect(addSignal) {
         if (addSignal > 0 && isSelected) addOpen = true
@@ -549,6 +565,7 @@ private fun FlightsTab(
                                 onOpenBoard = { origin, destination ->
                                     boardRoute = origin to destination
                                 },
+                                onTrackLive = { liveFlight = it },
                                 onShareItinerary = { f ->
                                     container.ics.shareText(
                                         container.ics.itineraryText(f, detailSettings),
@@ -610,6 +627,14 @@ private fun FlightsTab(
                     navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, flight.id)
                 }
             },
+        )
+    }
+
+    liveFlight?.let { flight ->
+        LiveAircraftDialog(
+            flight = flight,
+            api = container.adsb,
+            onDismiss = { liveFlight = null },
         )
     }
 

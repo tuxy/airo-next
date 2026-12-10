@@ -553,4 +553,19 @@
     <string name="wallet_lock_body">Authenticate to view this card.</string>
     <string name="wallet_advanced">Advanced</string>
     <string name="wallet_code_type">Code type</string>
+    <string name="notification_reminder_simple">Departs in %1$d h · %2$s → %3$s</string>
+    <string name="notification_changes_title">Flight updates</string>
+    <string name="widget_flight_desc">Next flight progress</string>
+    <string name="widget_journey_desc">Your travel totals</string>
+    <string name="widget_wallet_desc">Quick wallet access</string>
+    <string name="widget_flight_empty">NEXT FLIGHT</string>
+    <string name="widget_flight_empty_desc">Add a flight to see it here.</string>
+    <string name="widget_wallet_empty">No cards yet</string>
+    <string name="widget_wallet_empty_desc">Open Airo to add a card.</string>
+    <string name="live_aircraft">Live aircraft</string>
+    <string name="live_searching">Looking for ADS-B position…</string>
+    <string name="live_unavailable">No live ADS-B position available yet.</string>
+    <string name="live_eta">Estimated arrival %1$s</string>
+    <string name="live_adsb_note">Live position from adsb.lol · Estimated arrival is approximate.</string>
+    <string name="track_live">Track live aircraft</string>
 </resources>

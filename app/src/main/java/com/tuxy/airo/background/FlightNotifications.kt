@@ -167,7 +167,7 @@ object FlightNotifications {
             val notification = baseBuilder(
                 context,
                 CHANNEL_CHANGES,
-                context.getString(R.string.notification_flight_changed, change.callSign),
+                change.callSign,
                 body,
                 change.flightId,
             )
@@ -190,7 +190,7 @@ object FlightNotifications {
             val summary = baseBuilder(
                 context,
                 CHANNEL_CHANGES,
-                context.getString(R.string.notification_changes_summary_title),
+                context.getString(R.string.notification_changes_title),
                 context.getString(R.string.notification_changes_summary, changes.size),
             )
                 .setGroup(GROUP_CHANGES)

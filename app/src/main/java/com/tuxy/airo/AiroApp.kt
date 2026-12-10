@@ -15,6 +15,7 @@ class AiroApp : Application(), Configuration.Provider {
         super.onCreate()
         container = AppContainer(this)
         FlightNotifications.ensureChannels(this)
+        com.tuxy.airo.widget.AiroWidgets.updateAll(this)
 
         // WorkManager persists the refresh chain across process death, so the
         // app does not re-arm it on every launch (which would keep postponing

@@ -28,6 +28,7 @@ class AppContainer(context: Context) {
     val settings = SettingsRepository(appContext)
     val airportDirectory = com.tuxy.airo.data.airport.AirportDirectory(appContext.assets)
     val flightApi = FlightApi(appContext.cacheDir)
+    val adsb = com.tuxy.airo.data.remote.AdsbLolApi()
     val reminders = ReminderScheduler(appContext, settings)
     val legacyImporter = LegacyImporter(appContext, flightDao, airportDirectory)
     val weather = WeatherRepository(appContext, weatherDao)

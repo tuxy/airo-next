@@ -128,6 +128,7 @@ fun FlightDetailsScreen(
     onShareCalendar: (Flight) -> Unit,
     onCopyItinerary: (Flight) -> Unit,
     onOpenBoard: (String, String) -> Unit = { _, _ -> },
+    onTrackLive: (Flight) -> Unit = {},
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -272,6 +273,18 @@ fun FlightDetailsScreen(
             ) {
                     DetailHero(flight, settings, now)
                     NextActionCard(flight, settings, now)
+                    if (now.isBefore(flight.effectiveArrival.plus(Duration.ofHours(1))) &&
+                        !now.isBefore(flight.effectiveDeparture.minus(Duration.ofHours(12)))
+                    ) {
+                        OutlinedButton(
+                            onClick = { onTrackLive(flight) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(Icons.Filled.Flight, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.track_live))
+                        }
+                    }
                 if (flight.hasCoordinates) {
                         AiroCard(
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -553,12 +566,12 @@ private fun NextActionCard(flight: Flight, settings: Settings, now: Instant) {
         Column(Modifier.padding(16.dp)) {
             HorizontalPager(
                 state = pager,
-                modifier = Modifier.fillMaxWidth().height(108.dp),
+                modifier = Modifier.fillMaxWidth().height(90.dp),
                 pageSpacing = 12.dp,
             ) { page ->
                 val stage = stages[page]
                 Row(
-                    modifier = Modifier.fillMaxSize().padding(vertical = 10.dp),
+                    modifier = Modifier.fillMaxSize().padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Surface(
@@ -574,7 +587,7 @@ private fun NextActionCard(flight: Flight, settings: Settings, now: Instant) {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
                     ) {
-                        Icon(stage.icon, contentDescription = null, modifier = Modifier.padding(10.dp))
+                        Icon(stage.icon, contentDescription = null, modifier = Modifier.padding(8.dp))
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {

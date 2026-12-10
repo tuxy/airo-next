@@ -58,28 +58,12 @@ class ReminderScheduler(
             return
         }
 
-        val locale = context.resources.configuration.locales.takeIf { !it.isEmpty }
-            ?.get(0) ?: Locale.getDefault()
-        val time = AiroTime.formatTime(departure, flight.origin.timeZone, prefs.use24Hour, locale)
-        var body = context.getString(
-            R.string.notification_reminder_body,
+        val title = flight.callSign
+        val body = context.getString(
+            R.string.notification_reminder_simple,
+            prefs.leadHours,
             flight.origin.iata.ifBlank { "???" },
             flight.destination.iata.ifBlank { "???" },
-            time,
-        )
-        if (flight.departureGate.isNotBlank()) {
-            body += context.getString(R.string.notification_gate_suffix, flight.departureGate)
-        }
-        if (flight.departureTerminal.isNotBlank()) {
-            body += context.getString(
-                R.string.notification_terminal_suffix,
-                flight.departureTerminal,
-            )
-        }
-        val title = context.getString(
-            R.string.notification_reminder_title,
-            flight.callSign,
-            prefs.leadHours,
         )
 
         val pendingIntent = reminderIntent(flight, title, body)

@@ -71,6 +71,39 @@
             tools:replace="android:theme,screenOrientation" />
 
         <receiver
+            android:name=".widget.FlightWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/flight_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.JourneyWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/journey_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.WalletWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/wallet_widget_info" />
+        </receiver>
+
+        <receiver
             android:name=".background.BootReceiver"
             android:enabled="true"
             android:exported="false">

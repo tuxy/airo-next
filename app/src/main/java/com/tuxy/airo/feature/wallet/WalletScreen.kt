@@ -58,6 +58,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,6 +72,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalConfiguration
@@ -659,6 +662,18 @@ private fun WalletAddDialog(
     var format by rememberSaveable { mutableStateOf(WalletCodeFormat.QrCode) }
     var advancedOpen by rememberSaveable { mutableStateOf(false) }
     var formatManual by rememberSaveable { mutableStateOf(false) }
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+    val fabScale by animateFloatAsState(
+        targetValue = if (entered) 1f else 0.72f,
+        animationSpec = tween(220),
+        label = "walletAddExpand",
+    )
+    val fabAlpha by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = tween(160),
+        label = "walletAddFade",
+    )
     val scanPrompt = stringResource(R.string.wallet_scan_prompt)
     val detectedLabel = stringResource(R.string.wallet_detected_format, format.label())
     val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
@@ -689,7 +704,13 @@ private fun WalletAddDialog(
                 modifier = Modifier
                     .fillMaxWidth(0.94f)
                     .widthIn(max = 560.dp)
-                    .heightIn(max = 760.dp),
+                    .heightIn(max = 760.dp)
+                    .graphicsLayer {
+                        scaleX = fabScale
+                        scaleY = fabScale
+                        alpha = fabAlpha
+                        transformOrigin = TransformOrigin(1f, 1f)
+                    },
                 shape = RoundedCornerShape(32.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
