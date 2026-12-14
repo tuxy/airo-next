@@ -52,6 +52,9 @@ object BoardMapper {
                 val revised = parsedRevised?.takeIf { candidate ->
                     Duration.between(scheduled, candidate).abs() <= Duration.ofHours(6)
                 }
+                val ignoredRevised = parsedRevised?.takeIf { candidate ->
+                    Duration.between(scheduled, candidate).abs() > Duration.ofHours(6)
+                }
                 BoardFlight(
                     number = row.number.trim(),
                     airlineName = row.airline?.name.orEmpty(),
@@ -61,6 +64,7 @@ object BoardMapper {
                     counterpartCity = airport.municipalityName.orEmpty(),
                     scheduledAt = scheduled,
                     revisedAt = revised,
+                    ignoredRevisedAt = ignoredRevised,
                     status = FlightStatus.fromApi(row.status),
                     terminal = movement.terminal.orEmpty(),
                     gate = movement.gate.orEmpty(),

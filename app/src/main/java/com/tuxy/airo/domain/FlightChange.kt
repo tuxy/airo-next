@@ -24,6 +24,8 @@ sealed interface ChangeItem {
 data class FlightChange(
     val flightId: Long,
     val callSign: String,
+    val originIata: String,
+    val destinationIata: String,
     val originZone: String,
     val destinationZone: String,
     val items: List<ChangeItem>,

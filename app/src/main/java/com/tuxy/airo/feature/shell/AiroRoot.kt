@@ -88,7 +88,6 @@ import com.tuxy.airo.feature.add.AddFlightViewModel
 import com.tuxy.airo.feature.details.DetailsNotice
 import com.tuxy.airo.feature.details.DetailsViewModel
 import com.tuxy.airo.feature.details.FlightDetailsScreen
-import com.tuxy.airo.feature.details.LiveAircraftDialog
 import com.tuxy.airo.feature.flights.FlightsNotice
 import com.tuxy.airo.feature.flights.FlightsScreen
 import com.tuxy.airo.feature.flights.FlightsViewModel
@@ -381,7 +380,6 @@ private fun FlightsTab(
 
     var addOpen by rememberSaveable { mutableStateOf(false) }
     var boardRoute by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
-    var liveFlight by remember { mutableStateOf<Flight?>(null) }
     BackHandler(enabled = boardRoute != null) { boardRoute = null }
     LaunchedEffect(addSignal) {
         if (addSignal > 0 && isSelected) addOpen = true
@@ -565,7 +563,6 @@ private fun FlightsTab(
                                 onOpenBoard = { origin, destination ->
                                     boardRoute = origin to destination
                                 },
-                                onTrackLive = { liveFlight = it },
                                 onShareItinerary = { f ->
                                     container.ics.shareText(
                                         container.ics.itineraryText(f, detailSettings),
@@ -627,14 +624,6 @@ private fun FlightsTab(
                     navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, flight.id)
                 }
             },
-        )
-    }
-
-    liveFlight?.let { flight ->
-        LiveAircraftDialog(
-            flight = flight,
-            api = container.adsb,
-            onDismiss = { liveFlight = null },
         )
     }
 

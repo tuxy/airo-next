@@ -13,34 +13,22 @@ object ChangeNarrator {
     fun narrate(context: Context, change: FlightChange, use24Hour: Boolean): String {
         val originZone = zone(change.originZone)
         val destinationZone = zone(change.destinationZone)
-        return change.items.joinToString(" · ") { item ->
+        return change.items.joinToString("\n") { item ->
             when (item) {
-                is ChangeItem.Status -> if (item.from == FlightStatus.Unknown) {
-                    context.getString(
-                        R.string.notification_change_status_new,
-                        statusLabel(context, item.to),
-                    )
-                } else {
-                    context.getString(
-                        R.string.notification_change_status,
-                        statusLabel(context, item.from),
-                        statusLabel(context, item.to),
-                    )
-                }
+                is ChangeItem.Status -> context.getString(
+                    R.string.notification_changed_status,
+                    change.callSign,
+                    statusLabel(context, item.from),
+                    statusLabel(context, item.to),
+                )
 
-                is ChangeItem.Value -> {
-                    val label = changeFieldLabel(context, item.field)
-                    if (item.from.isBlank()) {
-                        context.getString(R.string.notification_change_value_new, label, item.to)
-                    } else {
-                        context.getString(
-                            R.string.notification_change_value,
-                            label,
-                            item.from,
-                            item.to,
-                        )
-                    }
-                }
+                is ChangeItem.Value -> context.getString(
+                    R.string.notification_changed_value,
+                    change.callSign,
+                    changeFieldLabel(context, item.field).lowercase(),
+                    item.from.ifBlank { "—" },
+                    item.to,
+                )
 
                 is ChangeItem.Time -> {
                     val zone = if (item.departure) originZone else destinationZone
@@ -48,10 +36,11 @@ object ChangeNarrator {
                     val to = AiroTime.formatTime(item.to, zone, use24Hour, context.locale())
                     context.getString(
                         if (item.departure) {
-                            R.string.notification_change_departure
+                            R.string.notification_changed_departure
                         } else {
-                            R.string.notification_change_arrival
+                            R.string.notification_changed_arrival
                         },
+                        change.callSign,
                         from,
                         to,
                     )

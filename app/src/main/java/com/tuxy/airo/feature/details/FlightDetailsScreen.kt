@@ -128,7 +128,6 @@ fun FlightDetailsScreen(
     onShareCalendar: (Flight) -> Unit,
     onCopyItinerary: (Flight) -> Unit,
     onOpenBoard: (String, String) -> Unit = { _, _ -> },
-    onTrackLive: (Flight) -> Unit = {},
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -273,18 +272,6 @@ fun FlightDetailsScreen(
             ) {
                     DetailHero(flight, settings, now)
                     NextActionCard(flight, settings, now)
-                    if (now.isBefore(flight.effectiveArrival.plus(Duration.ofHours(1))) &&
-                        !now.isBefore(flight.effectiveDeparture.minus(Duration.ofHours(12)))
-                    ) {
-                        OutlinedButton(
-                            onClick = { onTrackLive(flight) },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Icon(Icons.Filled.Flight, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.track_live))
-                        }
-                    }
                 if (flight.hasCoordinates) {
                         AiroCard(
                             color = MaterialTheme.colorScheme.surfaceContainerLow,

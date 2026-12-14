@@ -340,6 +340,13 @@ private fun BoardRow(
                     text = scheduled?.let { AiroTime.formatTime(it, zone, use24Hour) } ?: "—",
                     style = MaterialTheme.typography.titleMedium,
                 )
+                flight.ignoredRevisedAt?.let { ignored ->
+                    Text(
+                        text = AiroTime.formatTime(ignored, zone, use24Hour),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline,
+                    )
+                }
             }
         }
         Column(Modifier.weight(1f)) {

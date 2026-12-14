@@ -568,4 +568,10 @@
     <string name="live_eta">Estimated arrival %1$s</string>
     <string name="live_adsb_note">Live position from adsb.lol · Estimated arrival is approximate.</string>
     <string name="track_live">Track live aircraft</string>
+    <string name="wallet_lock_needs_device">Set a screen lock on this device before enabling wallet locking.</string>
+    <string name="notification_updated_title">%1$s from %2$s to %3$s has been updated</string>
+    <string name="notification_changed_status">%1$s has changed its status from %2$s to %3$s</string>
+    <string name="notification_changed_value">%1$s has changed its %2$s from %3$s to %4$s</string>
+    <string name="notification_changed_departure">%1$s has changed its departure time from %2$s to %3$s</string>
+    <string name="notification_changed_arrival">%1$s has changed its arrival time from %2$s to %3$s</string>
 </resources>

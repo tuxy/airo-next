@@ -167,7 +167,12 @@ object FlightNotifications {
             val notification = baseBuilder(
                 context,
                 CHANNEL_CHANGES,
-                change.callSign,
+                context.getString(
+                    R.string.notification_updated_title,
+                    change.callSign,
+                    change.originIata,
+                    change.destinationIata,
+                ),
                 body,
                 change.flightId,
             )
@@ -184,7 +189,7 @@ object FlightNotifications {
                 .setBigContentTitle(context.getString(R.string.notification_changes_summary_title))
             changes.forEach { change ->
                 style.addLine(
-                    "${change.callSign}: ${ChangeNarrator.narrate(context, change, settings.use24Hour)}",
+                    ChangeNarrator.narrate(context, change, settings.use24Hour),
                 )
             }
             val summary = baseBuilder(

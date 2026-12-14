@@ -2,6 +2,9 @@ package com.tuxy.airo.feature.settings
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.KeyguardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -154,6 +157,33 @@ fun SettingsScreen(
 
     var confirmClear by remember { mutableStateOf(false) }
     var exportIncludeTickets by remember { mutableStateOf(settings.includeTicketsInBackup) }
+    var pendingWalletLock by remember { mutableStateOf<Boolean?>(null) }
+    val walletLockTitle = stringResource(R.string.wallet_lock_title)
+    val walletLockBody = stringResource(R.string.wallet_lock_body)
+    val walletLockNeedsDevice = stringResource(R.string.wallet_lock_needs_device)
+    val walletLockAuth = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val requested = pendingWalletLock
+        pendingWalletLock = null
+        if (result.resultCode == Activity.RESULT_OK && requested != null) {
+            onSetWalletLock(requested)
+        }
+    }
+    fun requestWalletLock(enabled: Boolean) {
+        val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        if (keyguard?.isDeviceSecure != true) {
+            scope.launch { snackbar.showSnackbar(walletLockNeedsDevice) }
+            return
+        }
+        val intent = keyguard.createConfirmDeviceCredentialIntent(walletLockTitle, walletLockBody)
+        if (intent == null) {
+            onSetWalletLock(enabled)
+        } else {
+            pendingWalletLock = enabled
+            walletLockAuth.launch(intent)
+        }
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
@@ -611,7 +641,7 @@ fun SettingsScreen(
                             title = stringResource(R.string.wallet_lock),
                             subtitle = stringResource(R.string.wallet_lock_desc),
                             checked = settings.walletBiometricLock,
-                            onCheckedChange = onSetWalletLock,
+                            onCheckedChange = ::requestWalletLock,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(

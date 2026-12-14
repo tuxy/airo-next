@@ -16,6 +16,7 @@ data class BoardFlight(
     val counterpartCity: String,
     val scheduledAt: Instant?,
     val revisedAt: Instant?,
+    val ignoredRevisedAt: Instant? = null,
     val status: FlightStatus,
     val terminal: String = "",
     val gate: String = "",

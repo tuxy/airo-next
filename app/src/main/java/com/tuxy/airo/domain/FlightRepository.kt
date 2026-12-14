@@ -276,6 +276,8 @@ class FlightRepository(
             FlightChange(
                 flightId = new.id,
                 callSign = new.callSign,
+                originIata = new.origin.iata,
+                destinationIata = new.destination.iata,
                 originZone = new.origin.timeZone.id,
                 destinationZone = new.destination.timeZone.id,
                 items = it,

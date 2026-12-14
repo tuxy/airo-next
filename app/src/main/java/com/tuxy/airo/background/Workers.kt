@@ -39,6 +39,12 @@ class FlightRefreshWorker(
             if (summary.changes.isNotEmpty()) {
                 FlightNotifications.notifyChanges(applicationContext, summary.changes, settings)
             }
+            runCatching {
+                FlightNotifications.syncLiveFlights(
+                    applicationContext,
+                    container.repository.observeFlights().first(),
+                )
+            }
             runCatching { com.tuxy.airo.widget.AiroWidgets.updateAll(applicationContext) }
             shouldRetry = summary.failed > 0 && summary.updated == 0 && summary.total > 0
         } catch (e: CancellationException) {

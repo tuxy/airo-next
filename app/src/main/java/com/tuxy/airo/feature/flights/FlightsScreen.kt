@@ -437,7 +437,7 @@ private fun FlightsPage(
                         FlightsEmptyState(
                             isPast = pageIndex == 1,
                             onAdd = onAdd,
-                            modifier = Modifier.fillParentMaxHeight(0.55f),
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
