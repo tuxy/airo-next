@@ -120,6 +120,7 @@ fun WalletScreen(
     requireAuth: Boolean = false,
     addSignal: Int = 0,
     isSelected: Boolean = true,
+    onAddConsumed: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -156,7 +157,10 @@ fun WalletScreen(
         }
     }
     LaunchedEffect(addSignal) {
-        if (addSignal > 0 && isSelected) addOpen = true
+        if (addSignal > 0 && isSelected) {
+            addOpen = true
+            onAddConsumed()
+        }
     }
     val showFab = LocalConfiguration.current.screenWidthDp < 600
     var selectedCardIds by remember { mutableStateOf<Set<Long>>(emptySet()) }

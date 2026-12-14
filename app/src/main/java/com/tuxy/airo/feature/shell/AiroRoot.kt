@@ -2,22 +2,15 @@ package com.tuxy.airo.feature.shell
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -138,19 +131,8 @@ fun AiroRoot(
             val expanded = maxWidth >= 840.dp
             var tab by rememberSaveable { mutableStateOf(initialTab.coerceIn(0, RootTab.entries.lastIndex)) }
             var addSignal by remember { mutableStateOf(0) }
-            val rootPager = rememberPagerState(
-                initialPage = initialTab.coerceIn(0, RootTab.entries.lastIndex),
-                pageCount = { RootTab.entries.size },
-            )
-            val rootScope = rememberCoroutineScope()
-
             fun selectTab(index: Int) {
                 tab = index
-                rootScope.launch { rootPager.animateScrollToPage(index) }
-            }
-
-            LaunchedEffect(rootPager.currentPage) {
-                if (tab != rootPager.currentPage) tab = rootPager.currentPage
             }
 
             BackHandler(enabled = tab != 0) {
@@ -210,11 +192,10 @@ fun AiroRoot(
                         )
                     }
                     Box(Modifier.fillMaxSize()) {
-                        HorizontalPager(
-                            state = rootPager,
+                        AnimatedContent(
+                            targetState = tab,
                             modifier = Modifier.fillMaxSize(),
-                            beyondViewportPageCount = if (compact) 1 else 0,
-                            userScrollEnabled = compact && tab != RootTab.Flights.ordinal,
+                            label = "rootTab",
                         ) { index ->
                             RootContent(
                                 tab = RootTab.entries[index],
@@ -223,14 +204,11 @@ fun AiroRoot(
                                 onOpenJourney = { selectTab(1) },
                                 addSignal = addSignal,
                                 isSelected = tab == index,
+                                onAddConsumed = { addSignal = 0 },
                             )
                         }
                     }
                 }
-            }
-
-            BackHandler(enabled = tab != 0) {
-                selectTab(0)
             }
 
             }
@@ -246,6 +224,7 @@ private fun RootContent(
     onOpenJourney: () -> Unit,
     addSignal: Int,
     isSelected: Boolean,
+    onAddConsumed: () -> Unit,
 ) {
     when (tab) {
         RootTab.Flights -> FlightsTab(
@@ -254,10 +233,16 @@ private fun RootContent(
             onOpenJourney = onOpenJourney,
             addSignal = addSignal,
             isSelected = isSelected,
+            onAddConsumed = onAddConsumed,
         )
         RootTab.Journey -> CenteredContent { StatsTab(container) }
         RootTab.Wallet -> CenteredContent {
-            WalletTab(container, addSignal = addSignal, isSelected = isSelected)
+            WalletTab(
+                container,
+                addSignal = addSignal,
+                isSelected = isSelected,
+                onAddConsumed = onAddConsumed,
+            )
         }
         RootTab.Settings -> CenteredContent { SettingsTab(container) }
     }
@@ -353,6 +338,7 @@ private fun FlightsTab(
     onOpenJourney: () -> Unit = {},
     addSignal: Int = 0,
     isSelected: Boolean = true,
+    onAddConsumed: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -385,11 +371,15 @@ private fun FlightsTab(
     var boardRoute by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
     var aircraftFlight by remember { mutableStateOf<Flight?>(null) }
     LaunchedEffect(addSignal) {
-        if (addSignal > 0 && isSelected) addOpen = true
+        if (addSignal > 0 && isSelected) {
+            addOpen = true
+            onAddConsumed()
+        }
     }
     var ticketFlightId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val navigator = rememberListDetailPaneScaffoldNavigator<Long>()
+    val detailScrollStates = remember { mutableMapOf<Long, androidx.compose.foundation.ScrollState>() }
     val selectedId = navigator.currentDestination?.contentKey
     val canNavigateBack = navigator.canNavigateBack()
     var lastDetailId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -483,6 +473,11 @@ private fun FlightsTab(
                     if (currentId == null) {
                         DetailPlaceholder()
                     } else {
+                            val detailScroll = remember(currentId) {
+                                detailScrollStates.getOrPut(currentId) {
+                                    androidx.compose.foundation.ScrollState(0)
+                                }
+                            }
                             val detailsViewModel: DetailsViewModel = viewModel(
                                 key = "details-$currentId",
                                 factory = remember(currentId, container) {
@@ -567,6 +562,7 @@ private fun FlightsTab(
                                 } else {
                                     null
                                 },
+                                scrollState = detailScroll,
                             )
                     }
                 }
@@ -702,6 +698,7 @@ private fun WalletTab(
     container: AppContainer,
     addSignal: Int = 0,
     isSelected: Boolean = true,
+    onAddConsumed: () -> Unit = {},
 ) {
     val viewModel: WalletViewModel = viewModel(
         factory = remember(container) {
@@ -716,6 +713,7 @@ private fun WalletTab(
         requireAuth = appSettings.walletBiometricLock,
         addSignal = addSignal,
         isSelected = isSelected,
+        onAddConsumed = onAddConsumed,
         onAddCard = viewModel::add,
         onDeleteCards = { ids -> ids.forEach(viewModel::delete) },
         onMoveCard = viewModel::move,

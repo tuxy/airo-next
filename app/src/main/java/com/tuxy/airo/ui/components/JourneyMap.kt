@@ -18,6 +18,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.relocation.bringIntoViewResponder
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
@@ -73,11 +75,19 @@ fun JourneyMap(
 
     Box(modifier) {
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .focusProperties { canFocus = false }
+                .bringIntoViewResponder(mapBringIntoViewResponder),
             factory = { ctx ->
                 MapLibre.getInstance(ctx)
                 MapView(ctx).also { view ->
                     mapView = view
+                    view.isFocusable = false
+                    view.isFocusableInTouchMode = false
+                    view.isClickable = false
+                    view.isLongClickable = false
+                    view.descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
                     view.getMapAsync { mapLibreMap ->
                         map = mapLibreMap
                         mapLibreMap.uiSettings.apply {

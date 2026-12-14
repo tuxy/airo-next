@@ -19,6 +19,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.relocation.bringIntoViewResponder
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.luminance
@@ -58,6 +60,18 @@ private object SharedFlightMap {
     var styleKey: Int? = null
 }
 
+/**
+ * MapLibre's MapView requests a rectangle to be brought into view when it gains
+ * focus (including focusable-in-touch-mode). A parent vertical scroll would
+ * otherwise scroll the details page to the map as soon as the pane opens.
+ * Maps are fixed-height cards here, so swallowing those requests is safe.
+ */
+internal val mapBringIntoViewResponder = object : androidx.compose.foundation.relocation.BringIntoViewResponder {
+    override fun calculateRectForParent(rect: androidx.compose.ui.geometry.Rect) = rect
+
+    override suspend fun bringChildIntoView(requester: () -> androidx.compose.ui.geometry.Rect?) = Unit
+}
+
 @Composable
 fun FlightRouteMap(
     flight: Flight,
@@ -80,7 +94,10 @@ fun FlightRouteMap(
 
     Box(modifier = modifier.fillMaxWidth()) {
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .focusProperties { canFocus = false }
+                .bringIntoViewResponder(mapBringIntoViewResponder),
             factory = { ctx ->
                 MapLibre.getInstance(ctx)
                 val shared = SharedFlightMap
@@ -88,6 +105,11 @@ fun FlightRouteMap(
                     it.setBackgroundColor(android.graphics.Color.rgb(14, 42, 61))
                     shared.view = it
                 }
+                view.isFocusable = false
+                view.isFocusableInTouchMode = false
+                view.isClickable = false
+                view.isLongClickable = false
+                view.descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
                 view.also { mapView = it }
                 view.getMapAsync { mapLibreMap ->
                     map = mapLibreMap
