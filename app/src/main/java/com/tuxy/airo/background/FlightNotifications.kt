@@ -122,9 +122,9 @@ object FlightNotifications {
             .setProgressEndIcon(Icon.createWithResource(context, R.drawable.ic_map_destination))
         val notification = Notification.Builder(context, CHANNEL_LIVE)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("${flight.callSign} · ${flight.origin.iata} → ${flight.destination.iata}")
+            .setContentTitle("${flight.callSign}: ${flight.origin.iata} to ${flight.destination.iata}")
             .setContentText(
-                "${statusLabel(context, flight.status)} · " +
+                "${statusLabel(context, flight.status)}: " +
                     AiroTime.formatCountdown(flight.effectiveArrival, now),
             )
             .setContentIntent(pending)

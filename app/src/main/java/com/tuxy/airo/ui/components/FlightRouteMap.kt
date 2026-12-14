@@ -52,6 +52,12 @@ import kotlin.math.sqrt
  * A static MapLibre route map. No gestures, no location permission, no Google
  * Play Services. The style and tiles are OpenFreeMap / OpenStreetMap.
  */
+private object SharedFlightMap {
+    var view: MapView? = null
+    var map: MapLibreMap? = null
+    var styleKey: Int? = null
+}
+
 @Composable
 fun FlightRouteMap(
     flight: Flight,
@@ -77,19 +83,30 @@ fun FlightRouteMap(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 MapLibre.getInstance(ctx)
-                MapView(ctx).also { view ->
-                    mapView = view
-                    view.getMapAsync { mapLibreMap ->
-                        map = mapLibreMap
-                        mapLibreMap.uiSettings.apply {
-                            isScrollGesturesEnabled = false
-                            isZoomGesturesEnabled = false
-                            isTiltGesturesEnabled = false
-                            isRotateGesturesEnabled = false
-                            isAttributionEnabled = false
-                            isLogoEnabled = false
-                            isCompassEnabled = false
-                        }
+                val shared = SharedFlightMap
+                val view = shared.view ?: MapView(ctx).also {
+                    it.setBackgroundColor(android.graphics.Color.rgb(14, 42, 61))
+                    shared.view = it
+                }
+                view.also { mapView = it }
+                view.getMapAsync { mapLibreMap ->
+                    map = mapLibreMap
+                    shared.map = mapLibreMap
+                    mapLibreMap.uiSettings.apply {
+                        isScrollGesturesEnabled = false
+                        isZoomGesturesEnabled = false
+                        isTiltGesturesEnabled = false
+                        isRotateGesturesEnabled = false
+                        isAttributionEnabled = false
+                        isLogoEnabled = false
+                        isCompassEnabled = false
+                    }
+                    val key = styleJson.hashCode()
+                    if (shared.styleKey == key) {
+                        styleReady = true
+                        drawRoute(mapLibreMap, currentFlight, ctx)
+                    } else {
+                        shared.styleKey = key
                         if (styleJson != null) {
                             mapLibreMap.setStyle(Style.Builder().fromJson(styleJson)) {
                                 styleReady = true
@@ -108,10 +125,10 @@ fun FlightRouteMap(
                         }
                     }
                 }
+                view
             },
             onRelease = { view ->
-                view.onStop()
-                view.onDestroy()
+                view.onPause()
                 mapView = null
                 map = null
             },
@@ -131,6 +148,20 @@ fun FlightRouteMap(
         if (!styleReady) return@LaunchedEffect
         val mapLibreMap = map ?: return@LaunchedEffect
         drawRoute(mapLibreMap, currentFlight, context)
+    }
+
+    LaunchedEffect(dark, styleJson) {
+        if (!styleReady) return@LaunchedEffect
+        val mapLibreMap = map ?: return@LaunchedEffect
+        val key = styleJson.hashCode()
+        if (SharedFlightMap.styleKey != key) {
+            SharedFlightMap.styleKey = key
+            if (styleJson != null) {
+                mapLibreMap.setStyle(Style.Builder().fromJson(styleJson)) {
+                    drawRoute(mapLibreMap, currentFlight, context)
+                }
+            }
+        }
     }
 
     DisposableEffect(lifecycleOwner) {

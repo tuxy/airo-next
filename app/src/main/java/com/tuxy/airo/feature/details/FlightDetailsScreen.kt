@@ -891,7 +891,6 @@ fun AircraftPanel(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    BackHandler { onDismiss() }
     Surface(
         modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
         color = MaterialTheme.colorScheme.background,

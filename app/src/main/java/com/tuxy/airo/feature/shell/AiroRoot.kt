@@ -384,7 +384,6 @@ private fun FlightsTab(
     var addOpen by rememberSaveable { mutableStateOf(false) }
     var boardRoute by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
     var aircraftFlight by remember { mutableStateOf<Flight?>(null) }
-    BackHandler(enabled = boardRoute != null) { boardRoute = null }
     LaunchedEffect(addSignal) {
         if (addSignal > 0 && isSelected) addOpen = true
     }
@@ -392,21 +391,8 @@ private fun FlightsTab(
 
     val navigator = rememberListDetailPaneScaffoldNavigator<Long>()
     val selectedId = navigator.currentDestination?.contentKey
-
-    var deepLinkHandled by rememberSaveable(initialFlightId) { mutableStateOf(false) }
-    LaunchedEffect(initialFlightId, flights, deepLinkHandled) {
-        if (!deepLinkHandled && initialFlightId != null &&
-            flights.any { it.id == initialFlightId }
-        ) {
-            navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, initialFlightId)
-            deepLinkHandled = true
-        }
-    }
     val canNavigateBack = navigator.canNavigateBack()
     var lastDetailId by rememberSaveable { mutableStateOf<Long?>(null) }
-    BackHandler(canNavigateBack) {
-        scope.launch { navigator.navigateBack() }
-    }
     LaunchedEffect(navigator.currentDestination) {
         if (navigator.currentDestination?.contentKey != null) {
             lastDetailId = navigator.currentDestination?.contentKey
@@ -587,6 +573,12 @@ private fun FlightsTab(
             },
             extraPane = {
                 AnimatedPane {
+                    androidx.compose.runtime.DisposableEffect(Unit) {
+                        onDispose {
+                            boardRoute = null
+                            aircraftFlight = null
+                        }
+                    }
                     val route = boardRoute
                     val aircraft = aircraftFlight?.aircraft
                     when {

@@ -79,7 +79,6 @@ fun FlightBoardScreen(
     destinationCode: String,
     onDismiss: () -> Unit,
 ) {
-    BackHandler { onDismiss() }
     val airports = listOf(
         initialCode.trim().uppercase().take(3).ifBlank { "SIN" },
         destinationCode.trim().uppercase().take(3).ifBlank { initialCode.trim().uppercase().take(3) },
