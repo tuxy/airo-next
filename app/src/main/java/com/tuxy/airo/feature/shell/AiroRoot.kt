@@ -7,6 +7,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.fadeOut
@@ -87,6 +89,7 @@ import com.tuxy.airo.feature.add.AddFlightState
 import com.tuxy.airo.feature.add.AddFlightViewModel
 import com.tuxy.airo.feature.details.DetailsNotice
 import com.tuxy.airo.feature.details.DetailsViewModel
+import com.tuxy.airo.feature.details.AircraftPanel
 import com.tuxy.airo.feature.details.FlightDetailsScreen
 import com.tuxy.airo.feature.flights.FlightsNotice
 import com.tuxy.airo.feature.flights.FlightsScreen
@@ -380,6 +383,7 @@ private fun FlightsTab(
 
     var addOpen by rememberSaveable { mutableStateOf(false) }
     var boardRoute by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
+    var aircraftFlight by remember { mutableStateOf<Flight?>(null) }
     BackHandler(enabled = boardRoute != null) { boardRoute = null }
     LaunchedEffect(addSignal) {
         if (addSignal > 0 && isSelected) addOpen = true
@@ -481,30 +485,54 @@ private fun FlightsTab(
             detailPane = {
                 AnimatedPane {
                     AnimatedContent(
-                        targetState = boardRoute,
+                        targetState = boardRoute != null || aircraftFlight != null,
                         modifier = Modifier.fillMaxSize(),
                         transitionSpec = {
-                            (
-                                slideIntoContainer(
-                                    AnimatedContentTransitionScope.SlideDirection.Start,
-                                    animationSpec = tween(320, easing = FastOutSlowInEasing),
-                                ) + fadeIn(tween(180))
-                            ).togetherWith(
-                                slideOutOfContainer(
-                                    AnimatedContentTransitionScope.SlideDirection.Start,
-                                    animationSpec = tween(320, easing = FastOutSlowInEasing),
-                                ) + fadeOut(tween(180)),
-                            )
+                            if (targetState) {
+                                (
+                                    slideInHorizontally(
+                                        animationSpec = tween(320, easing = FastOutSlowInEasing),
+                                        initialOffsetX = { it },
+                                    ) + fadeIn(tween(180))
+                                ).togetherWith(
+                                    slideOutHorizontally(
+                                        animationSpec = tween(320, easing = FastOutSlowInEasing),
+                                        targetOffsetX = { -it / 4 },
+                                    ) + fadeOut(tween(180)),
+                                )
+                            } else {
+                                (
+                                    slideInHorizontally(
+                                        animationSpec = tween(320, easing = FastOutSlowInEasing),
+                                        initialOffsetX = { -it / 4 },
+                                    ) + fadeIn(tween(180))
+                                ).togetherWith(
+                                    slideOutHorizontally(
+                                        animationSpec = tween(320, easing = FastOutSlowInEasing),
+                                        targetOffsetX = { it },
+                                    ) + fadeOut(tween(180)),
+                                )
+                            }
                         },
                         label = "detailPane",
-                    ) { route ->
-                        if (route != null) {
-                            FlightBoardScreen(
-                                container = container,
-                                initialCode = route.first,
-                                destinationCode = route.second,
-                                onDismiss = { boardRoute = null },
-                            )
+                    ) { open ->
+                        if (open) {
+                            val route = boardRoute
+                            val aircraft = aircraftFlight?.aircraft
+                            if (route != null) {
+                                FlightBoardScreen(
+                                    container = container,
+                                    initialCode = route.first,
+                                    destinationCode = route.second,
+                                    onDismiss = { boardRoute = null },
+                                )
+                            } else if (aircraft != null) {
+                                AircraftPanel(
+                                    aircraft = aircraft,
+                                    source = aircraft.photoAuthorUrl.ifBlank { aircraft.photoUrl },
+                                    onDismiss = { aircraftFlight = null },
+                                )
+                            }
                         } else {
                     val fallbackId = if (navigator.scaffoldDirective.maxHorizontalPartitions > 1) {
                         flights.filter { it.isUpcoming() }
@@ -562,6 +590,11 @@ private fun FlightsTab(
                                 onShowTicket = { flight?.let { ticketFlightId = it.id } },
                                 onOpenBoard = { origin, destination ->
                                     boardRoute = origin to destination
+                                    aircraftFlight = null
+                                },
+                                onOpenAircraft = {
+                                    aircraftFlight = it
+                                    boardRoute = null
                                 },
                                 onShareItinerary = { f ->
                                     container.ics.shareText(

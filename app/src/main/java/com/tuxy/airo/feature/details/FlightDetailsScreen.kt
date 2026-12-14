@@ -128,6 +128,7 @@ fun FlightDetailsScreen(
     onShareCalendar: (Flight) -> Unit,
     onCopyItinerary: (Flight) -> Unit,
     onOpenBoard: (String, String) -> Unit = { _, _ -> },
+    onOpenAircraft: (Flight) -> Unit = {},
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -330,7 +331,7 @@ fun FlightDetailsScreen(
                     onClick = { onOpenBoard(flight.origin.iata, flight.destination.iata) },
                 )
                 if (flight.aircraft != null) {
-                        AircraftCard(flight)
+                        AircraftCard(flight, onOpenAircraft)
                 }
                     BoardingPassCard(flight, onShowTicket)
                     JourneyContextCard(flight, settings)
@@ -813,10 +814,9 @@ private fun BoardSide(
 }
 
 @Composable
-private fun AircraftCard(flight: Flight) {
+private fun AircraftCard(flight: Flight, onOpenAircraft: (Flight) -> Unit) {
     val aircraft = flight.aircraft ?: return
     var photoAspect by remember(aircraft.photoUrl) { mutableStateOf<Float?>(null) }
-    var showInfo by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val source = aircraft.photoAuthorUrl.ifBlank { aircraft.photoUrl }
     AiroCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
@@ -832,7 +832,7 @@ private fun AircraftCard(flight: Flight) {
                         },
                     )
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                    .clickable { showInfo = true },
+                    .clickable { onOpenAircraft(flight) },
                 contentAlignment = Alignment.Center,
             ) {
                 if (!aircraft.hasPhoto) {
@@ -882,34 +882,20 @@ private fun AircraftCard(flight: Flight) {
             }
         }
     }
-    if (showInfo) {
-        AircraftInfoDialog(
-            aircraft = aircraft,
-            source = source,
-            onDismiss = { showInfo = false },
-        )
-    }
 }
 
 @Composable
-private fun AircraftInfoDialog(
+fun AircraftPanel(
     aircraft: com.tuxy.airo.core.model.Aircraft,
     source: String,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
     BackHandler { onDismiss() }
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
+    Surface(
+        modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+        color = MaterialTheme.colorScheme.background,
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
-            color = MaterialTheme.colorScheme.background,
-        ) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
@@ -1001,7 +987,6 @@ private fun AircraftInfoDialog(
                 }
             }
         }
-    }
 }
 
 private fun cleanHtml(value: String): String {
