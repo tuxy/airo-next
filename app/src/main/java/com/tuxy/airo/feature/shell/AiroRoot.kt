@@ -484,56 +484,6 @@ private fun FlightsTab(
             },
             detailPane = {
                 AnimatedPane {
-                    AnimatedContent(
-                        targetState = boardRoute != null || aircraftFlight != null,
-                        modifier = Modifier.fillMaxSize(),
-                        transitionSpec = {
-                            if (targetState) {
-                                (
-                                    slideInHorizontally(
-                                        animationSpec = tween(320, easing = FastOutSlowInEasing),
-                                        initialOffsetX = { it },
-                                    ) + fadeIn(tween(180))
-                                ).togetherWith(
-                                    slideOutHorizontally(
-                                        animationSpec = tween(320, easing = FastOutSlowInEasing),
-                                        targetOffsetX = { -it / 4 },
-                                    ) + fadeOut(tween(180)),
-                                )
-                            } else {
-                                (
-                                    slideInHorizontally(
-                                        animationSpec = tween(320, easing = FastOutSlowInEasing),
-                                        initialOffsetX = { -it / 4 },
-                                    ) + fadeIn(tween(180))
-                                ).togetherWith(
-                                    slideOutHorizontally(
-                                        animationSpec = tween(320, easing = FastOutSlowInEasing),
-                                        targetOffsetX = { it },
-                                    ) + fadeOut(tween(180)),
-                                )
-                            }
-                        },
-                        label = "detailPane",
-                    ) { open ->
-                        if (open) {
-                            val route = boardRoute
-                            val aircraft = aircraftFlight?.aircraft
-                            if (route != null) {
-                                FlightBoardScreen(
-                                    container = container,
-                                    initialCode = route.first,
-                                    destinationCode = route.second,
-                                    onDismiss = { boardRoute = null },
-                                )
-                            } else if (aircraft != null) {
-                                AircraftPanel(
-                                    aircraft = aircraft,
-                                    source = aircraft.photoAuthorUrl.ifBlank { aircraft.photoUrl },
-                                    onDismiss = { aircraftFlight = null },
-                                )
-                            }
-                        } else {
                     val fallbackId = if (navigator.scaffoldDirective.maxHorizontalPartitions > 1) {
                         flights.filter { it.isUpcoming() }
                             .minByOrNull { it.effectiveDeparture }?.id
@@ -591,10 +541,22 @@ private fun FlightsTab(
                                 onOpenBoard = { origin, destination ->
                                     boardRoute = origin to destination
                                     aircraftFlight = null
+                                    scope.launch {
+                                        navigator.navigateTo(
+                                            ListDetailPaneScaffoldRole.Extra,
+                                            navigator.currentDestination?.contentKey ?: 0L,
+                                        )
+                                    }
                                 },
                                 onOpenAircraft = {
                                     aircraftFlight = it
                                     boardRoute = null
+                                    scope.launch {
+                                        navigator.navigateTo(
+                                            ListDetailPaneScaffoldRole.Extra,
+                                            navigator.currentDestination?.contentKey ?: 0L,
+                                        )
+                                    }
                                 },
                                 onShareItinerary = { f ->
                                     container.ics.shareText(
@@ -621,7 +583,35 @@ private fun FlightsTab(
                                 },
                             )
                     }
-                        }
+                }
+            },
+            extraPane = {
+                AnimatedPane {
+                    val route = boardRoute
+                    val aircraft = aircraftFlight?.aircraft
+                    when {
+                        route != null -> FlightBoardScreen(
+                            container = container,
+                            initialCode = route.first,
+                            destinationCode = route.second,
+                            onDismiss = {
+                                scope.launch {
+                                    navigator.navigateBack()
+                                    boardRoute = null
+                                }
+                            },
+                        )
+                        aircraft != null -> AircraftPanel(
+                            aircraft = aircraft,
+                            source = aircraft.photoAuthorUrl.ifBlank { aircraft.photoUrl },
+                            onDismiss = {
+                                scope.launch {
+                                    navigator.navigateBack()
+                                    aircraftFlight = null
+                                }
+                            },
+                        )
+                        else -> DetailPlaceholder()
                     }
                 }
             },
