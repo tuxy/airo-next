@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.LocalActivity
+import androidx.core.app.ActivityCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -73,10 +74,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -102,6 +107,8 @@ import com.tuxy.airo.data.prefs.ThemeMode
 import com.tuxy.airo.ui.components.AiroCard
 import com.tuxy.airo.ui.components.AiroTopBar
 import com.tuxy.airo.ui.components.SegmentedTabs
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -218,6 +225,14 @@ fun SettingsScreen(
                 ?.isIgnoringBatteryOptimizations(context.packageName) == true,
         )
     }
+    var exactAlarmsAllowed by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                (context.getSystemService(Context.ALARM_SERVICE) as? android.app.AlarmManager)
+                    ?.canScheduleExactAlarms() == true,
+        )
+    }
+    var permissionAskedOnce by rememberSaveable { mutableStateOf(false) }
     var notificationsGranted by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -239,27 +254,30 @@ fun SettingsScreen(
                         context,
                         Manifest.permission.POST_NOTIFICATIONS,
                     ) == PackageManager.PERMISSION_GRANTED
+                exactAlarmsAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                    (context.getSystemService(Context.ALARM_SERVICE) as? android.app.AlarmManager)
+                        ?.canScheduleExactAlarms() == true
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(event) {
-        val message = when (event) {
-            is SettingsEvent.BackupExported -> "Saved · ${event.count} flights"
-            is SettingsEvent.BackupImported -> "Imported · ${event.count} flights"
-            SettingsEvent.BackupEmpty -> "Nothing to export"
-            SettingsEvent.BackupFailed -> "Could not read or write that file"
-            is SettingsEvent.LegacyImported -> "Imported ${event.count} flights from Airo 1"
-            SettingsEvent.LegacyEmpty -> "No flights found in the old database"
-            SettingsEvent.DataCleared -> "All data deleted"
-            SettingsEvent.CacheCleared -> "Weather cache cleared"
-            is SettingsEvent.ConnectionTested ->
-                if (event.ok) "Connection works" else "Could not reach the flight service"
-            null -> null
-        }
-        if (message != null) {
+    val latestEvent by rememberUpdatedState(event)
+    LaunchedEffect(Unit) {
+        snapshotFlow { latestEvent }.filterNotNull().collect { currentEvent ->
+            val message = when (currentEvent) {
+                is SettingsEvent.BackupExported -> "Saved · ${currentEvent.count} flights"
+                is SettingsEvent.BackupImported -> "Imported · ${currentEvent.count} flights"
+                SettingsEvent.BackupEmpty -> "Nothing to export"
+                SettingsEvent.BackupFailed -> "Could not read or write that file"
+                is SettingsEvent.LegacyImported -> "Imported ${currentEvent.count} flights from Airo 1"
+                SettingsEvent.LegacyEmpty -> "No flights found in the old database"
+                SettingsEvent.DataCleared -> "All data deleted"
+                SettingsEvent.CacheCleared -> "Weather cache cleared"
+                is SettingsEvent.ConnectionTested ->
+                    if (currentEvent.ok) "Connection works" else "Could not reach the flight service"
+            }
             snackbar.showSnackbar(message)
             onDismissEvent()
         }
@@ -478,9 +496,66 @@ fun SettingsScreen(
                                 )
                                 TextButton(
                                     onClick = {
-                                        notificationPermissionLauncher.launch(
-                                            Manifest.permission.POST_NOTIFICATIONS,
-                                        )
+                                        val permanentlyDenied = permissionAskedOnce &&
+                                            activity != null &&
+                                            !ActivityCompat.shouldShowRequestPermissionRationale(
+                                                activity,
+                                                Manifest.permission.POST_NOTIFICATIONS,
+                                            )
+                                        if (permanentlyDenied) {
+                                            runCatching {
+                                                activity?.startActivity(
+                                                    Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                                        .putExtra(
+                                                            AndroidSettings.EXTRA_APP_PACKAGE,
+                                                            context.packageName,
+                                                        ),
+                                                )
+                                            }
+                                        } else {
+                                            permissionAskedOnce = true
+                                            notificationPermissionLauncher.launch(
+                                                Manifest.permission.POST_NOTIFICATIONS,
+                                            )
+                                        }
+                                    },
+                                ) {
+                                    Text(
+                                        stringResource(
+                                            if (permissionAskedOnce &&
+                                                activity != null &&
+                                                !ActivityCompat.shouldShowRequestPermissionRationale(
+                                                    activity,
+                                                    Manifest.permission.POST_NOTIFICATIONS,
+                                                )
+                                            ) {
+                                                R.string.open_app_settings
+                                            } else {
+                                                R.string.allow
+                                            },
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !exactAlarmsAllowed) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    stringResource(R.string.exact_alarms_needed),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(
+                                    onClick = {
+                                        runCatching {
+                                            activity?.startActivity(
+                                                Intent(
+                                                    AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                                    Uri.parse("package:" + context.packageName),
+                                                ),
+                                            )
+                                        }
                                     },
                                 ) { Text(stringResource(R.string.allow)) }
                             }
@@ -889,14 +964,42 @@ private fun SettingsTextField(
     onValueChange: (String) -> Unit,
     password: Boolean = false,
 ) {
-    var local by remember(value) { mutableStateOf(value) }
+    var local by remember { mutableStateOf(value) }
+    var focused by remember { mutableStateOf(false) }
+    var dirty by remember { mutableStateOf(false) }
+    val latestLocal by rememberUpdatedState(local)
+    val latestValue by rememberUpdatedState(value)
+    LaunchedEffect(value) {
+        if (!focused && !dirty) local = value
+    }
+    LaunchedEffect(value, local) {
+        if (value == local) dirty = false
+    }
+    LaunchedEffect(local) {
+        if (!dirty || local == latestValue) return@LaunchedEffect
+        delay(400)
+        if (dirty && local != latestValue) onValueChange(local)
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            if (dirty && latestLocal != latestValue) onValueChange(latestLocal)
+        }
+    }
     OutlinedTextField(
         value = local,
         onValueChange = {
             local = it
-            onValueChange(it)
+            dirty = true
         },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .onFocusChanged { state ->
+                focused = state.isFocused
+                if (!state.isFocused && dirty && local != latestValue) {
+                    onValueChange(local)
+                    dirty = false
+                }
+            },
         label = { Text(label) },
         placeholder = { Text(placeholder) },
         singleLine = true,

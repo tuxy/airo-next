@@ -72,7 +72,7 @@ class ReminderScheduler(
             manager?.canScheduleExactAlarms() == true
         val scheduled = if (manager != null) {
             runCatching {
-                if (exact && canUseExactPermission()) {
+                if (exact) {
                     manager.setExactAndAllowWhileIdle(
                         AlarmManager.RTC_WAKEUP,
                         trigger.toEpochMilli(),
@@ -149,12 +149,6 @@ class ReminderScheduler(
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-    }
-
-    private fun canUseExactPermission(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
-        val prefs = settings
-        return true
     }
 
     private fun workName(id: Long) = "airo-reminder-$id"

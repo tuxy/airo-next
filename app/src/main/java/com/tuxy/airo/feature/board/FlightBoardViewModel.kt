@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -48,6 +49,7 @@ class FlightBoardViewModel(
         ),
     )
     val state: StateFlow<BoardUiState> = _state.asStateFlow()
+    private var loadJob: Job? = null
 
     init {
         load()
@@ -72,8 +74,9 @@ class FlightBoardViewModel(
     }
 
     fun load() {
+        loadJob?.cancel()
         val current = _state.value
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             _state.value = current.copy(loading = true, error = null)
             directory.ensureLoaded()
             val code = current.code.trim().uppercase()

@@ -13,10 +13,14 @@ import androidx.activity.enableEdgeToEdge
 import com.tuxy.airo.background.FlightNotifications
 import com.tuxy.airo.feature.shell.AiroRoot
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private val deepLinkChannel = Channel<Intent>(Channel.CONFLATED)
+    private val deepLinkIntents = deepLinkChannel.receiveAsFlow()
     private val notificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { }
@@ -50,6 +54,7 @@ class MainActivity : ComponentActivity() {
                 container,
                 initialFlightId = intent.getLongExtra(EXTRA_FLIGHT_ID, 0L).takeIf { it > 0 },
                 initialTab = intent.getIntExtra(EXTRA_ROOT_TAB, 0),
+                deepLinkIntents = deepLinkIntents,
             )
         }
     }
@@ -57,7 +62,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.hasExtra(EXTRA_FLIGHT_ID)) recreate()
+        deepLinkChannel.trySend(intent)
     }
 
     companion object {

@@ -65,6 +65,7 @@ fun JourneyMap(
     var mapView by remember { mutableStateOf<MapView?>(null) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var styleReady by remember { mutableStateOf(false) }
+    var appliedDark by remember { mutableStateOf(dark) }
     val styleJson = remember(dark) {
         runCatching {
             context.assets.open(if (dark) "map_style_dark.json" else "map_style_light.json")
@@ -133,15 +134,45 @@ fun JourneyMap(
 
     }
 
-    LaunchedEffect(styleReady, flights, dark) {
+    LaunchedEffect(styleReady, flights) {
         if (!styleReady) return@LaunchedEffect
+        drawJourney(map ?: return@LaunchedEffect, currentFlights, context)
+    }
+
+    LaunchedEffect(styleReady, dark) {
+        if (!styleReady || appliedDark == dark) return@LaunchedEffect
         val mapLibreMap = map ?: return@LaunchedEffect
         if (styleJson != null) {
             mapLibreMap.setStyle(Style.Builder().fromJson(styleJson)) {
+                appliedDark = dark
                 drawJourney(mapLibreMap, currentFlights, context)
             }
         } else {
-            drawJourney(mapLibreMap, currentFlights, context)
+            val style = if (dark) {
+                "https://tiles.openfreemap.org/styles/dark"
+            } else {
+                "https://tiles.openfreemap.org/styles/positron"
+            }
+            mapLibreMap.setStyle(style) {
+                appliedDark = dark
+                drawJourney(mapLibreMap, currentFlights, context)
+            }
+        }
+    }
+
+    LaunchedEffect(mapView, lifecycleOwner) {
+        val view = mapView ?: return@LaunchedEffect
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(
+                androidx.lifecycle.Lifecycle.State.STARTED,
+            )
+        ) {
+            view.onStart()
+        }
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(
+                androidx.lifecycle.Lifecycle.State.RESUMED,
+            )
+        ) {
+            view.onResume()
         }
     }
 

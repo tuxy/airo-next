@@ -124,11 +124,10 @@ object FlightNotifications {
         )
         val etaMinutes = Duration.between(now, flight.effectiveArrival).toMinutes()
             .coerceAtLeast(0)
-        val chipText = when {
-            etaMinutes <= 0 -> context.getString(R.string.live_landing)
-            etaMinutes < 60 -> "${etaMinutes}m"
-            else -> "${etaMinutes / 60}h ${etaMinutes % 60}m"
-        }
+        val chipText = LiveUpdateText.chipText(
+            etaMinutes,
+            context.getString(R.string.live_landing),
+        )
         val style = NotificationCompat.ProgressStyle()
             .setProgress(percent)
             .setProgressIndeterminate(false)
@@ -140,8 +139,10 @@ object FlightNotifications {
             .format(flight.effectiveArrival.atZone(flight.destination.timeZone))
         val notification = NotificationCompat.Builder(context, CHANNEL_LIVE)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("${flight.callSign}: ${flight.origin.iata} to ${flight.destination.iata}")
-            .setContentText("Lands $landing · $chipText remaining")
+            .setContentTitle(
+                LiveUpdateText.title(flight.callSign, flight.origin.iata, flight.destination.iata),
+            )
+            .setContentText(LiveUpdateText.body(landing, chipText))
             .setWhen(flight.effectiveArrival.toEpochMilli())
             .setShowWhen(true)
             .setContentIntent(pending)
@@ -259,7 +260,7 @@ object FlightNotifications {
         }
         val pendingIntent = PendingIntent.getActivity(
             context,
-            0,
+            flightId?.toInt() ?: 0,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )

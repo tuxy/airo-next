@@ -94,9 +94,10 @@ class SettingsViewModel(
 
     fun setDirectKey(key: String) = edit { it.setDirectKey(key) }
 
-    fun setRefreshMode(mode: RefreshMode) = edit { it.setRefreshMode(mode) }
+    fun setRefreshMode(mode: RefreshMode) = edit(reschedule = true) { it.setRefreshMode(mode) }
 
-    fun setFixedIntervalHours(hours: Int) = edit { it.setFixedIntervalHours(hours) }
+    fun setFixedIntervalHours(hours: Int) =
+        edit(reschedule = true) { it.setFixedIntervalHours(hours) }
 
     fun setAlertsEnabled(enabled: Boolean) = editAndThen(
         block = { it.setAlertsEnabled(enabled) },
@@ -224,10 +225,13 @@ class SettingsViewModel(
         viewModelScope.launch(Dispatchers.IO) { settingsRepository.markLegacyImportHandled() }
     }
 
-    private fun edit(block: suspend (SettingsRepository) -> Unit) {
+    private fun edit(
+        reschedule: Boolean = false,
+        block: suspend (SettingsRepository) -> Unit,
+    ) {
         viewModelScope.launch {
             block(settingsRepository)
-            scheduler.reschedule()
+            if (reschedule) scheduler.reschedule()
         }
     }
 

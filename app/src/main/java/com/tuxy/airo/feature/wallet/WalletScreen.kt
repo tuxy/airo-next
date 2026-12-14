@@ -62,10 +62,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -316,11 +318,23 @@ private fun WalletCarousel(
 ) {
     val pagerState = rememberPagerState(pageCount = { cards.size })
     val scope = rememberCoroutineScope()
+    var focusedCardId by remember { mutableStateOf(cards.firstOrNull()?.id) }
+    val latestCards by rememberUpdatedState(cards)
 
-    LaunchedEffect(cards.size) {
-        if (cards.isNotEmpty() && pagerState.currentPage > cards.lastIndex) {
-            pagerState.scrollToPage(cards.lastIndex)
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.collect { page ->
+            focusedCardId = latestCards.getOrNull(page)?.id
         }
+    }
+
+    LaunchedEffect(cards.map { it.id }) {
+        if (cards.isEmpty()) return@LaunchedEffect
+        val preserved = focusedCardId?.let { id ->
+            cards.indexOfFirst { it.id == id }.takeIf { it >= 0 }
+        }
+        val target = preserved ?: pagerState.currentPage.coerceIn(0, cards.lastIndex)
+        if (target != pagerState.currentPage) pagerState.scrollToPage(target)
+        focusedCardId = cards.getOrNull(target)?.id
     }
 
     BoxWithConstraints(modifier.fillMaxSize()) {

@@ -186,6 +186,22 @@ fun FlightRouteMap(
         }
     }
 
+    LaunchedEffect(mapView, lifecycleOwner) {
+        val view = mapView ?: return@LaunchedEffect
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(
+                androidx.lifecycle.Lifecycle.State.STARTED,
+            )
+        ) {
+            view.onStart()
+        }
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(
+                androidx.lifecycle.Lifecycle.State.RESUMED,
+            )
+        ) {
+            view.onResume()
+        }
+    }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {

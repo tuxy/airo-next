@@ -39,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,6 +56,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tuxy.airo.R
@@ -84,6 +87,14 @@ fun FlightBoardScreen(
         destinationCode.trim().uppercase().take(3).ifBlank { initialCode.trim().uppercase().take(3) },
     )
     val pagerState = rememberPagerState(pageCount = { 4 })
+    val boardOwner = remember {
+        object : ViewModelStoreOwner {
+            override val viewModelStore = ViewModelStore()
+        }
+    }
+    DisposableEffect(boardOwner) {
+        onDispose { boardOwner.viewModelStore.clear() }
+    }
     val scope = rememberCoroutineScope()
     val primary = pagerState.currentPage / 2
     val secondary = pagerState.currentPage % 2
@@ -154,6 +165,7 @@ fun FlightBoardScreen(
                 ) { page ->
                     BoardPage(
                         container = container,
+                        owner = boardOwner,
                         airportIata = airports[page / 2],
                         direction = if (page % 2 == 0) {
                             BoardDirection.Departures
@@ -169,10 +181,12 @@ fun FlightBoardScreen(
 @Composable
 private fun BoardPage(
     container: AppContainer,
+    owner: ViewModelStoreOwner,
     airportIata: String,
     direction: BoardDirection,
 ) {
     val viewModel: FlightBoardViewModel = viewModel(
+        viewModelStoreOwner = owner,
         key = "board-$airportIata-${direction.name}",
         factory = remember(container, airportIata, direction) {
             FlightBoardViewModel.Factory(

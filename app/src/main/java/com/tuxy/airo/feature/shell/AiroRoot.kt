@@ -8,8 +8,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.fadeOut
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,7 +56,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +68,11 @@ import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import android.content.Intent
+import com.tuxy.airo.MainActivity
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tuxy.airo.R
@@ -97,6 +102,9 @@ import com.tuxy.airo.feature.ticket.TicketDialog
 import com.tuxy.airo.ui.components.EmptyState
 import com.tuxy.airo.ui.theme.AiroTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
 private enum class RootTab(val labelRes: Int) {
@@ -111,6 +119,7 @@ fun AiroRoot(
     container: AppContainer,
     initialFlightId: Long? = null,
     initialTab: Int = 0,
+    deepLinkIntents: Flow<Intent> = emptyFlow(),
 ) {
     val settings by container.settings.settings
         .collectAsStateWithLifecycle(initialValue = Settings())
@@ -130,9 +139,50 @@ fun AiroRoot(
             val compact = maxWidth < 600.dp
             val expanded = maxWidth >= 840.dp
             var tab by rememberSaveable { mutableStateOf(initialTab.coerceIn(0, RootTab.entries.lastIndex)) }
+            var pendingDeepLinkId by rememberSaveable { mutableStateOf(initialFlightId) }
+            var deepLinkNonce by rememberSaveable {
+                mutableStateOf(if (initialFlightId != null) 1 else 0)
+            }
+            val tabStateHolder = rememberSaveableStateHolder()
             var addSignal by remember { mutableStateOf(0) }
+            val detailOwners = remember {
+                linkedMapOf<Long, ViewModelStoreOwner>()
+            }
+            DisposableEffect(Unit) {
+                onDispose {
+                    detailOwners.values.forEach { it.viewModelStore.clear() }
+                    detailOwners.clear()
+                }
+            }
+            fun detailOwnerFor(id: Long): ViewModelStoreOwner {
+                detailOwners[id]?.let { return it }
+                while (detailOwners.size >= 8) {
+                    val oldest = detailOwners.keys.firstOrNull() ?: break
+                    detailOwners.remove(oldest)?.viewModelStore?.clear()
+                }
+                return object : ViewModelStoreOwner {
+                    override val viewModelStore = ViewModelStore()
+                }.also { detailOwners[id] = it }
+            }
             fun selectTab(index: Int) {
                 tab = index
+            }
+
+            LaunchedEffect(deepLinkIntents) {
+                deepLinkIntents.collect { intent ->
+                    intent.getLongExtra(MainActivity.EXTRA_FLIGHT_ID, 0L)
+                        .takeIf { it > 0 }
+                        ?.let {
+                            pendingDeepLinkId = it
+                            deepLinkNonce++
+                        }
+                    val requestedTab = intent.getIntExtra(MainActivity.EXTRA_ROOT_TAB, -1)
+                    when {
+                        requestedTab in RootTab.entries.indices -> selectTab(requestedTab)
+                        intent.hasExtra(MainActivity.EXTRA_FLIGHT_ID) ->
+                            selectTab(RootTab.Flights.ordinal)
+                    }
+                }
             }
 
             BackHandler(enabled = tab != 0) {
@@ -197,15 +247,20 @@ fun AiroRoot(
                             modifier = Modifier.fillMaxSize(),
                             label = "rootTab",
                         ) { index ->
-                            RootContent(
-                                tab = RootTab.entries[index],
-                                container = container,
-                                initialFlightId = initialFlightId,
-                                onOpenJourney = { selectTab(1) },
-                                addSignal = addSignal,
-                                isSelected = tab == index,
-                                onAddConsumed = { addSignal = 0 },
-                            )
+                            tabStateHolder.SaveableStateProvider(index) {
+                                RootContent(
+                                    tab = RootTab.entries[index],
+                                    container = container,
+                                    initialFlightId = pendingDeepLinkId,
+                                    deepLinkNonce = deepLinkNonce,
+                                    onDeepLinkConsumed = { pendingDeepLinkId = null },
+                                    onOpenJourney = { selectTab(1) },
+                                    addSignal = addSignal,
+                                    isSelected = tab == index,
+                                    onAddConsumed = { addSignal = 0 },
+                                    detailOwnerFor = ::detailOwnerFor,
+                                )
+                            }
                         }
                     }
                 }
@@ -221,19 +276,25 @@ private fun RootContent(
     tab: RootTab,
     container: AppContainer,
     initialFlightId: Long?,
+    deepLinkNonce: Int,
+    onDeepLinkConsumed: () -> Unit,
     onOpenJourney: () -> Unit,
     addSignal: Int,
     isSelected: Boolean,
     onAddConsumed: () -> Unit,
+    detailOwnerFor: (Long) -> ViewModelStoreOwner,
 ) {
     when (tab) {
         RootTab.Flights -> FlightsTab(
             container = container,
             initialFlightId = initialFlightId,
+            deepLinkNonce = deepLinkNonce,
+            onDeepLinkConsumed = onDeepLinkConsumed,
             onOpenJourney = onOpenJourney,
             addSignal = addSignal,
             isSelected = isSelected,
             onAddConsumed = onAddConsumed,
+            detailOwnerFor = detailOwnerFor,
         )
         RootTab.Journey -> CenteredContent { StatsTab(container) }
         RootTab.Wallet -> CenteredContent {
@@ -335,10 +396,13 @@ private fun AiroNavigationRail(
 private fun FlightsTab(
     container: AppContainer,
     initialFlightId: Long? = null,
+    deepLinkNonce: Int = 0,
+    onDeepLinkConsumed: () -> Unit = {},
     onOpenJourney: () -> Unit = {},
     addSignal: Int = 0,
     isSelected: Boolean = true,
     onAddConsumed: () -> Unit = {},
+    detailOwnerFor: (Long) -> ViewModelStoreOwner,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -379,6 +443,13 @@ private fun FlightsTab(
     var ticketFlightId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val navigator = rememberListDetailPaneScaffoldNavigator<Long>()
+    LaunchedEffect(initialFlightId, deepLinkNonce) {
+        val target = initialFlightId ?: return@LaunchedEffect
+        if (target > 0 && navigator.currentDestination?.contentKey != target) {
+            navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, target)
+        }
+        onDeepLinkConsumed()
+    }
     val detailScrollStates = remember { mutableMapOf<Long, androidx.compose.foundation.ScrollState>() }
     val selectedId = navigator.currentDestination?.contentKey
     val canNavigateBack = navigator.canNavigateBack()
@@ -392,25 +463,22 @@ private fun FlightsTab(
         }
     }
 
-    val notificationsPermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { }
-
-    LaunchedEffect(notice) {
-        when (notice) {
-            FlightsNotice.Refreshed -> snackbar.showSnackbar("Flights refreshed")
-            FlightsNotice.PartialFailure -> snackbar.showSnackbar("Some flights could not be updated")
-            FlightsNotice.Failed -> snackbar.showSnackbar("Could not refresh flights")
-            null -> Unit
+    LaunchedEffect(Unit) {
+        snapshotFlow { notice }.filterNotNull().collect { currentNotice ->
+            when (currentNotice) {
+                FlightsNotice.Refreshed -> snackbar.showSnackbar("Flights refreshed")
+                FlightsNotice.PartialFailure -> snackbar.showSnackbar("Some flights could not be updated")
+                FlightsNotice.Failed -> snackbar.showSnackbar("Could not refresh flights")
+            }
+            flightsViewModel.clearNotice()
         }
-        if (notice != null) flightsViewModel.clearNotice()
     }
 
     // On wide layouts, select the next flight automatically so the right pane
     // is never a dead end. Compact layouts stay on the list until tapped.
     val expanded = navigator.scaffoldDirective.maxHorizontalPartitions > 1
-    LaunchedEffect(expanded, flights) {
-        if (expanded && navigator.currentDestination == null) {
+    LaunchedEffect(expanded, flights, initialFlightId) {
+        if (initialFlightId == null && expanded && navigator.currentDestination == null) {
             val next = flights.filter { it.isUpcoming() }.minByOrNull { it.effectiveDeparture }
                 ?: flights.maxByOrNull { it.effectiveDeparture }
             next?.let {
@@ -478,7 +546,9 @@ private fun FlightsTab(
                                     androidx.compose.foundation.ScrollState(0)
                                 }
                             }
+                            val detailsOwner = remember(currentId) { detailOwnerFor(currentId) }
                             val detailsViewModel: DetailsViewModel = viewModel(
+                                viewModelStoreOwner = detailsOwner,
                                 key = "details-$currentId",
                                 factory = remember(currentId, container) {
                                     DetailsViewModel.Factory(
@@ -497,14 +567,17 @@ private fun FlightsTab(
                                 .collectAsStateWithLifecycle()
                             val detailNotice by detailsViewModel.notice.collectAsStateWithLifecycle()
 
-                            LaunchedEffect(detailNotice) {
-                                when (val n = detailNotice) {
-                                    DetailsNotice.Refreshed -> snackbar.showSnackbar("Flight updated")
-                                    DetailsNotice.NoData -> snackbar.showSnackbar("No new flight data")
-                                    is DetailsNotice.Failed -> snackbar.showSnackbar("Could not refresh flight")
-                                    null -> Unit
-                                }
-                                if (detailNotice != null) detailsViewModel.clearNotice()
+                            LaunchedEffect(detailsViewModel) {
+                                snapshotFlow { detailNotice }
+                                    .filterNotNull()
+                                    .collect { currentNotice ->
+                                        when (currentNotice) {
+                                            DetailsNotice.Refreshed -> snackbar.showSnackbar("Flight updated")
+                                            DetailsNotice.NoData -> snackbar.showSnackbar("No new flight data")
+                                            is DetailsNotice.Failed -> snackbar.showSnackbar("Could not refresh flight")
+                                        }
+                                        detailsViewModel.clearNotice()
+                                    }
                             }
 
                             FlightDetailsScreen(
@@ -623,14 +696,6 @@ private fun FlightsTab(
             onAdded = { flight ->
                 addOpen = false
                 addViewModel.reset()
-                if (androidx.core.content.ContextCompat.checkSelfPermission(
-                        context,
-                        android.Manifest.permission.POST_NOTIFICATIONS,
-                    ) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
-                    android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
-                ) {
-                    notificationsPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                }
                 scope.launch {
                     navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, flight.id)
                 }
@@ -640,22 +705,23 @@ private fun FlightsTab(
 
     val ticketFlight = flights.firstOrNull { it.id == ticketFlightId }
     if (ticketFlight != null) {
-        val detailsVm: DetailsViewModel = viewModel(
-            key = "details-${ticketFlight.id}",
-            factory = remember(ticketFlight.id, container) {
-                DetailsViewModel.Factory(
-                    ticketFlight.id,
-                    container.repository,
-                    container.weather,
-                    container.settings,
-                )
-            },
-        )
         TicketDialog(
             flight = ticketFlight,
             settings = settings,
-            onSave = { raw, format -> detailsVm.saveTicket(raw, format) },
-            onRemove = { detailsVm.removeTicket() },
+            onSave = { raw, format ->
+                scope.launch {
+                    container.repository.updateTicket(ticketFlight.id, raw, format)
+                }
+            },
+            onRemove = {
+                scope.launch {
+                    container.repository.updateTicket(
+                        ticketFlight.id,
+                        "",
+                        com.tuxy.airo.core.model.BarcodeFormat.Unknown,
+                    )
+                }
+            },
             onDismiss = { ticketFlightId = null },
         )
     }
