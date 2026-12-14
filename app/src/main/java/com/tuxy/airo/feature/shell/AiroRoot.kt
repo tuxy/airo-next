@@ -214,7 +214,7 @@ fun AiroRoot(
                             state = rootPager,
                             modifier = Modifier.fillMaxSize(),
                             beyondViewportPageCount = if (compact) 1 else 0,
-                            userScrollEnabled = compact,
+                            userScrollEnabled = compact && tab != RootTab.Flights.ordinal,
                         ) { index ->
                             RootContent(
                                 tab = RootTab.entries[index],

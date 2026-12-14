@@ -17,11 +17,9 @@ import com.tuxy.airo.MainActivity
 import com.tuxy.airo.R
 import com.tuxy.airo.core.model.Flight
 import com.tuxy.airo.core.model.FlightPhase
-import com.tuxy.airo.core.time.AiroTime
 import com.tuxy.airo.data.prefs.Settings
 import com.tuxy.airo.domain.FlightChange
 import com.tuxy.airo.ui.text.ChangeNarrator
-import com.tuxy.airo.ui.text.statusLabel
 import java.time.Duration
 import java.time.Instant
 import java.time.ZonedDateTime
@@ -137,18 +135,19 @@ object FlightNotifications {
             .setStyledByProgress(true)
             .setProgressStartIcon(IconCompat.createWithResource(context, R.drawable.ic_map_origin))
             .setProgressEndIcon(IconCompat.createWithResource(context, R.drawable.ic_map_destination))
+        val landing = java.time.format.DateTimeFormatter
+            .ofPattern("HH:mm", java.util.Locale.getDefault())
+            .format(flight.effectiveArrival.atZone(flight.destination.timeZone))
         val notification = NotificationCompat.Builder(context, CHANNEL_LIVE)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("${flight.callSign}: ${flight.origin.iata} to ${flight.destination.iata}")
-            .setContentText(
-                "${statusLabel(context, flight.status)}: " +
-                    AiroTime.formatCountdown(flight.effectiveArrival, now),
-            )
+            .setContentText("Lands $landing · $chipText remaining")
+            .setWhen(flight.effectiveArrival.toEpochMilli())
+            .setShowWhen(true)
             .setContentIntent(pending)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setSilent(true)
             .setShortCriticalText(chipText)
             .setRequestPromotedOngoing(true)
             .setStyle(style)
