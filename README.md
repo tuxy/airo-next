@@ -5,7 +5,8 @@ weather, boarding passes and a flight journal in one calm, native Material 3
 Expressive interface.**
 
 This repository is a from-scratch rewrite of [Airo](https://github.com/tuxy/airo).
-It lives at [tuxy/airo-next](https://github.com/tuxy/airo-next), keeps every
+It lives at [tuxy/airo-next](https://github.com/tuxy/airo-next) (see
+[Releases](https://github.com/tuxy/airo-next/releases)), keeps every
 feature of the original app, replaces the plumbing with a testable Kotlin/Compose
 architecture, and adds a small set of genuinely useful, FOSS-only capabilities.
 

@@ -61,6 +61,18 @@ does not require pushing tags by hand.
 4. Never reuse or force-move a published tag. If a release is wrong, publish a
    new version.
 
+## Release history
+
+| Version | Published | Signing certificate SHA-256 | Notes |
+| --- | --- | --- | --- |
+| `2.0.0` | 2026-12-15 | `32:EC:3F:AC:AA:78:D5:83:3E:E4:33:30:74:68:E7:DA:6F:B3:49:30:5F:EB:FD:F2:5A:54:8A:1F:D4:D8:65:AD` | First GitHub Actions release from `main`; APK/AAB/mapping/checksums attached. |
+
+Verify a downloaded release APK against the key fingerprint:
+
+```bash
+bash "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs airo-2.0.0.apk
+```
+
 ## Release signing
 
 The GitHub Actions secrets are:
