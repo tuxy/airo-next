@@ -73,6 +73,7 @@ import com.tuxy.airo.core.model.BoardingPassParser
 import com.tuxy.airo.core.model.Flight
 import com.tuxy.airo.core.time.AiroTime
 import com.tuxy.airo.data.prefs.Settings
+import com.tuxy.airo.ui.components.AiroTopBar
 import com.tuxy.airo.ui.components.AirlineMark
 import kotlinx.coroutines.launch
 
@@ -120,36 +121,38 @@ fun TicketScreen(
     }
 
     Surface(
-        modifier = Modifier
-            .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing),
+        modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
     ) {
         Column(Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.cd_back),
-                    )
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.boarding_pass),
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
-                    Text(
-                        text = flight.callSign,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            AiroTopBar(
+                title = stringResource(R.string.boarding_pass),
+                subtitle = flight.callSign,
+                leading = {
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.cd_back),
+                        )
+                    }
+                },
+                actions = {
+                    if (pass != null) {
+                        IconButton(
+                            onClick = {
+                                onRemove()
+                                message = null
+                            },
+                        ) {
+                            Icon(
+                                Icons.Filled.Delete,
+                                contentDescription = stringResource(R.string.remove_boarding_pass),
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                },
+            )
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -161,22 +164,11 @@ fun TicketScreen(
                     } else {
                         TicketContent(flight, pass, settings)
                         Spacer(Modifier.height(14.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = ::launchScanner, modifier = Modifier.weight(1f)) {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            OutlinedButton(onClick = ::launchScanner) {
                                 Icon(Icons.Filled.QrCode, contentDescription = null)
                                 Spacer(Modifier.width(6.dp))
                                 Text(stringResource(R.string.replace_boarding_pass))
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    onRemove()
-                                    message = null
-                                },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Icon(Icons.Filled.Delete, contentDescription = null)
-                                Spacer(Modifier.width(6.dp))
-                                Text(stringResource(R.string.remove_boarding_pass))
                             }
                         }
                         Spacer(Modifier.height(12.dp))
@@ -357,8 +349,30 @@ private fun TicketContent(flight: Flight, pass: BoardingPass, settings: Settings
                 TicketField(
                     label = stringResource(R.string.booking_reference),
                     value = pass.bookingReference.ifBlank { "—" },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1.25f),
                     ink = ink,
+                    trailing = {
+                        if (pass.bookingReference.isNotBlank()) {
+                            IconButton(
+                                onClick = {
+                                    scope.launch {
+                                        clipboard.setClipEntry(
+                                            ClipData.newPlainText("", pass.bookingReference)
+                                                .toClipEntry(),
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.size(34.dp),
+                            ) {
+                                Icon(
+                                    Icons.Filled.ContentCopy,
+                                    contentDescription = stringResource(R.string.copy_reference),
+                                    tint = ink.copy(alpha = 0.65f),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    },
                 )
                 TicketField(
                     label = stringResource(R.string.date),
@@ -425,28 +439,6 @@ private fun TicketContent(flight: Flight, pass: BoardingPass, settings: Settings
                 )
             }
 
-            Spacer(Modifier.height(14.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (pass.bookingReference.isNotBlank()) {
-                    OutlinedButton(
-                        onClick = {
-                            scope.launch {
-                                clipboard.setClipEntry(
-                                    ClipData.newPlainText("", pass.bookingReference).toClipEntry(),
-                                )
-                            }
-                        },
-                    ) {
-                        Icon(
-                            Icons.Filled.ContentCopy,
-                            contentDescription = null,
-                            tint = ink,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.copy_reference), color = ink)
-                    }
-                }
-            }
         }
     }
 }
@@ -457,21 +449,25 @@ private fun TicketField(
     value: String,
     ink: Color,
     modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
-    Column(modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
         Text(
             text = label.uppercase(),
             style = MaterialTheme.typography.labelSmall,
             color = ink.copy(alpha = 0.55f),
             maxLines = 1,
         )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleSmall,
-            color = ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleSmall,
+                color = ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        trailing?.invoke()
     }
 }
 

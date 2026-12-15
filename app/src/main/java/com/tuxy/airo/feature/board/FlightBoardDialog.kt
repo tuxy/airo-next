@@ -71,6 +71,7 @@ import com.tuxy.airo.core.model.FlightStatus
 import com.tuxy.airo.core.time.AiroTime
 import com.tuxy.airo.data.prefs.Settings
 import com.tuxy.airo.di.AppContainer
+import com.tuxy.airo.ui.components.AiroTopBar
 import com.tuxy.airo.ui.components.SegmentedTabs
 import com.tuxy.airo.ui.components.StatusPill
 import com.tuxy.airo.ui.components.StatusTone
@@ -104,29 +105,33 @@ fun FlightBoardScreen(
     val secondary = pagerState.currentPage % 2
 
     Surface(
-        modifier = Modifier
-            .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing),
+        modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
     ) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.cd_back),
+            Column(Modifier.fillMaxSize()) {
+                AiroTopBar(
+                    title = stringResource(R.string.airport_board),
+                    leading = {
+                        IconButton(onClick = onDismiss) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.cd_back),
+                            )
+                        }
+                    },
+                    actions = {
+                        StatusPill(
+                            text = stringResource(R.string.preview),
+                            tone = StatusTone.Info,
                         )
-                    }
-                    Text(
-                        text = stringResource(R.string.airport_board),
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.weight(1f),
-                    )
-                    StatusPill(
-                        text = stringResource(R.string.preview),
-                        tone = StatusTone.Info,
-                    )
-                }
+                    },
+                )
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 8.dp),
+                ) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(R.string.board_airport_section),
@@ -177,6 +182,7 @@ fun FlightBoardScreen(
                             BoardDirection.Arrivals
                         },
                     )
+                }
                 }
             }
         }

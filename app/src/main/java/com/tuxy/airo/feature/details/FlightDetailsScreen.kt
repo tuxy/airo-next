@@ -102,6 +102,7 @@ import com.tuxy.airo.data.prefs.Settings
 import com.tuxy.airo.ui.components.AirlineMark
 import com.tuxy.airo.ui.components.AiroCard
 import com.tuxy.airo.ui.components.AiroTopBar
+import com.tuxy.airo.ui.components.AiroTopBar
 import com.tuxy.airo.ui.components.EmptyState
 import com.tuxy.airo.ui.components.FlightProgressLine
 import com.tuxy.airo.ui.components.FlightRouteMap
@@ -899,25 +900,21 @@ fun AircraftPanel(
 ) {
     val context = LocalContext.current
     Surface(
-        modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+        modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
     ) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.cd_back),
-                        )
-                    }
-                    Text(
-                        text = stringResource(R.string.aircraft),
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
-                }
+                AiroTopBar(
+                    title = stringResource(R.string.aircraft),
+                    leading = {
+                        IconButton(onClick = onDismiss) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.cd_back),
+                            )
+                        }
+                    },
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
