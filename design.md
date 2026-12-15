@@ -210,7 +210,7 @@ flowchart TB
 | `ui/components/`, `ui/theme/`, `ui/text/` | Shared expressive components, palette/type/shapes, map composables, labels and change narration |
 | `widget/` | RemoteViews widget providers and updater |
 | `app/src/main/assets/` | `airports.json`, palette-matched `map_style_light.json` / `map_style_dark.json` |
-| `app/src/test/` | 47 pure JVM tests (no `androidTest` source present) |
+| `app/src/test/` | 48 pure JVM tests (no `androidTest` source present) |
 
 ### AppContainer and lifetimes
 
@@ -1618,7 +1618,7 @@ Connection grouping is a pure domain feature (`core/model/Journey.kt`):
 
 ### 15.1 Unit tests
 
-`app/src/test/java/com/tuxy/airo` has **12 Kotlin files, 47 `@Test` methods**,
+`app/src/test/java/com/tuxy/airo` has **13 Kotlin files, 48 `@Test` methods**,
 all pure JVM/JUnit4 (`testImplementation` includes kotlinx-coroutines-test and
 MockWebServer, but the current tests do not exercise network calls):
 
@@ -1710,7 +1710,7 @@ args enable dynamic agent loading.
   `./gradlew :app:assembleDebug`, `./gradlew --no-configuration-cache
   :app:assembleRelease`, `./gradlew :app:testDebugUnitTest`,
   `./gradlew :app:lintDebug`. README documents the signing variables and points
-  to `docs/RELEASING.md`; it still claims 31 tests (current is 47).
+  to `docs/RELEASING.md`; it still claims 31 tests (current is 48).
 - `dist/` holds locally built artifacts (APKs/mappings are git-ignored and not
   committed). Current files: `airo-2.0.0-debug.apk` (debug package),
   `airo-2.0.0-release-debugkey.apk` (R8/minified, signature = Android debug
@@ -1728,7 +1728,7 @@ args enable dynamic agent loading.
   commit, not HEAD; no new tag has been created for the 31 subsequent commits.
   The release workflow checks tag == versionName, so building `v2.0.0` now would
   publish the original rewrite state, not current HEAD. Release notes/test counts
-  are stale (README says 31 tests; current is 47).
+  are stale (README says 31 tests; current is 48).
 
 ### 16.2 Build/privacy configuration that must be preserved
 
@@ -1785,7 +1785,7 @@ direction.
 
 | # | Gap | Evidence / impact | Suggested fix |
 |---|---|---|---|
-| 1 | **Docs drift** | README/FEATURES claim interactive journey map, live aircraft marker, 6/12 h board windows, four-page board with cached endpoint, airport-code entry, 31 tests, etc. Current code: static journey map, no live marker, no window/airport-code UI, preview generic calls, 47 tests. | Treat this `design.md` as source of truth; update README/FEATURES/DESIGN or automate claims. |
+| 1 | **Docs drift** | README/FEATURES claim interactive journey map, live aircraft marker, 6/12 h board windows, four-page board with cached endpoint, airport-code entry, 31 tests, etc. Current code: static journey map, no live marker, no window/airport-code UI, preview generic calls, 48 tests. | Treat this `design.md` as source of truth; update README/FEATURES/DESIGN or automate claims. |
 | 2 | **Board still Preview, four generic FIDS calls** | `FlightApi.buildBoardUrl` always uses `/flights/Airports/iata/...`; each of the four pages loads separately; `docs/AIROAPI_FLIGHT_BOARD.md` says `/board` exists and is cached. UI is still labelled "Preview". | Migrate `FlightBoardViewModel` to the cached `/board` contract, one request per two-airport/two-direction surface; validate 1–12 h windows; remove Preview once verified. |
 | 3 | **Board window/search plumbing unused** | `BoardUiState.windowHours` default 6, `setWindow()` exists, but no UI invokes it; `setCode`/`board_airport_code` unused; current window always 6 h. Old docs claim 6/12 h and airport-code entry. | Add 6/12 h control or delete dead state/strings; decide whether board input is flight-derived only. |
 | 4 | **Maps static and attribution hidden** | `FlightRouteMap`/`JourneyMap` set all gesture settings false and `isAttributionEnabled=false`; README/DESIGN/NOTICE claim interactive/live/visible attribution. Journey has no local attribution. | Re-enable gestures when root pager conflicts are solved (e.g. disable root pager or add gesture nesting) and show attribution per map (OSM/OpenFreeMap requirement). |
