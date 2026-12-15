@@ -197,7 +197,7 @@
     <string name="passenger">Passenger</string>
     <string name="seat">Seat</string>
     <string name="class_label">Class</string>
-    <string name="booking_reference">Booking reference</string>
+    <string name="booking_reference">Reference</string>
     <string name="copy_reference">Copy reference</string>
     <string name="e_ticket">E-ticket</string>
     <string name="not_e_ticket">This barcode does not look like an electronic boarding pass.</string>
@@ -220,7 +220,7 @@
     <string name="travel_stats_subtitle">Flights you have flown.</string>
     <string name="all_time">All time</string>
     <string name="this_year">This year</string>
-    <string name="flights_flown">Flights flown</string>
+    <string name="flights_flown">Passport</string>
     <string name="distance_flown">Distance</string>
     <string name="time_in_air">Time in air</string>
     <string name="countries_visited">Countries</string>

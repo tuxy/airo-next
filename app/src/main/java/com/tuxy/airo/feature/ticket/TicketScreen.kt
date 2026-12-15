@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -330,7 +331,7 @@ private fun TicketContent(flight: Flight, pass: BoardingPass, settings: Settings
             }
 
             Spacer(Modifier.height(18.dp))
-            Row {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TicketField(
                     label = stringResource(R.string.passenger),
                     value = pass.displayName.ifBlank { "—" },
@@ -345,11 +346,11 @@ private fun TicketContent(flight: Flight, pass: BoardingPass, settings: Settings
                 )
             }
             Spacer(Modifier.height(12.dp))
-            Row {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TicketField(
                     label = stringResource(R.string.booking_reference),
                     value = pass.bookingReference.ifBlank { "—" },
-                    modifier = Modifier.weight(1.25f),
+                    modifier = Modifier.weight(1.25f).padding(end = 8.dp),
                     ink = ink,
                     trailing = {
                         if (pass.bookingReference.isNotBlank()) {
@@ -411,12 +412,16 @@ private fun TicketContent(flight: Flight, pass: BoardingPass, settings: Settings
             }
 
             Spacer(Modifier.height(18.dp))
+            val squareCode = pass.format == BarcodeFormat.QrCode ||
+                pass.format == BarcodeFormat.Aztec ||
+                pass.format == BarcodeFormat.DataMatrix ||
+                pass.format == BarcodeFormat.Unknown
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 BarcodeImage(
                     pass = pass,
                     modifier = Modifier
-                        .fillMaxWidth(0.72f)
-                        .height(150.dp)
+                        .fillMaxWidth(if (squareCode) 0.62f else 0.94f)
+                        .aspectRatio(if (squareCode) 1f else 2.4f)
                         .clip(RoundedCornerShape(16.dp))
                         .background(Color.White)
                         .padding(12.dp),
@@ -451,23 +456,27 @@ private fun TicketField(
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+    Column(modifier) {
         Text(
             text = label.uppercase(),
             style = MaterialTheme.typography.labelSmall,
             color = ink.copy(alpha = 0.55f),
             maxLines = 1,
         )
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleSmall,
                 color = ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = if (trailing != null) Modifier.weight(1f, fill = false) else Modifier,
             )
+            if (trailing != null) {
+                Spacer(Modifier.width(4.dp))
+                trailing()
+            }
         }
-        trailing?.invoke()
     }
 }
 
@@ -482,7 +491,15 @@ private fun BarcodeImage(pass: BoardingPass, modifier: Modifier = Modifier) {
                 BarcodeFormat.DataMatrix -> ZxingFormat.DATA_MATRIX
                 BarcodeFormat.Unknown -> ZxingFormat.AZTEC
             }
-            BarcodeEncoder().encodeBitmap(pass.raw, format, 720, 360)
+            val square = pass.format == BarcodeFormat.QrCode ||
+                pass.format == BarcodeFormat.Aztec ||
+                pass.format == BarcodeFormat.DataMatrix ||
+                pass.format == BarcodeFormat.Unknown
+            if (square) {
+                BarcodeEncoder().encodeBitmap(pass.raw, format, 640, 640)
+            } else {
+                BarcodeEncoder().encodeBitmap(pass.raw, format, 900, 360)
+            }
         }.getOrNull()
     }
     Box(modifier, contentAlignment = Alignment.Center) {

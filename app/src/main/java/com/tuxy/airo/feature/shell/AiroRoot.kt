@@ -497,7 +497,7 @@ private fun FlightsTab(
 
     var addOpen by rememberSaveable { mutableStateOf(false) }
     var boardRoute by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
-    var aircraftFlight by remember { mutableStateOf<Flight?>(null) }
+    var aircraftFlightId by rememberSaveable { mutableStateOf<Long?>(null) }
     LaunchedEffect(addSignal) {
         if (addSignal > 0 && isSelected) {
             addOpen = true
@@ -662,7 +662,7 @@ private fun FlightsTab(
                                     flight?.let { selected ->
                                         ticketFlightId = selected.id
                                         boardRoute = null
-                                        aircraftFlight = null
+                                        aircraftFlightId = null
                                         scope.launch {
                                             navigator.navigateTo(
                                                 ListDetailPaneScaffoldRole.Extra,
@@ -673,7 +673,7 @@ private fun FlightsTab(
                                 },
                                 onOpenBoard = { origin, destination ->
                                     boardRoute = origin to destination
-                                    aircraftFlight = null
+                                    aircraftFlightId = null
                                     ticketFlightId = null
                                     scope.launch {
                                         navigator.navigateTo(
@@ -683,7 +683,7 @@ private fun FlightsTab(
                                     }
                                 },
                                 onOpenAircraft = {
-                                    aircraftFlight = it
+                                    aircraftFlightId = it.id
                                     boardRoute = null
                                     ticketFlightId = null
                                     scope.launch {
@@ -723,15 +723,8 @@ private fun FlightsTab(
             },
             extraPane = {
                 AnimatedPane {
-                    androidx.compose.runtime.DisposableEffect(Unit) {
-                        onDispose {
-                            boardRoute = null
-                            aircraftFlight = null
-                            ticketFlightId = null
-                        }
-                    }
                     val route = boardRoute
-                    val aircraft = aircraftFlight?.aircraft
+                    val aircraft = flights.firstOrNull { it.id == aircraftFlightId }?.aircraft
                     val ticketFlight = flights.firstOrNull { it.id == ticketFlightId }
                     when {
                         ticketFlight != null -> TicketScreen(
@@ -775,7 +768,7 @@ private fun FlightsTab(
                             onDismiss = {
                                 scope.launch {
                                     navigator.navigateBack()
-                                    aircraftFlight = null
+                                    aircraftFlightId = null
                                 }
                             },
                         )
