@@ -1,6 +1,7 @@
 package com.tuxy.airo.feature.add
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,12 +15,16 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -32,6 +37,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
@@ -41,9 +47,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -61,6 +69,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -71,7 +81,12 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import com.tuxy.airo.R
+import com.tuxy.airo.core.model.BarcodeFormat
+import com.tuxy.airo.core.model.BoardingPass
+import com.tuxy.airo.core.model.BoardingPassParser
 import com.tuxy.airo.core.time.AiroTime
 import com.tuxy.airo.data.remote.FailureKind
 import com.tuxy.airo.ui.components.AirlineMark
@@ -97,11 +112,13 @@ fun AddFlightDialog(
     val recent by viewModel.recent.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val boardingPass by viewModel.boardingPass.collectAsStateWithLifecycle()
 
     var step by rememberSaveable { mutableStateOf(0) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var selectedDate by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
+    var friendOrFamily by rememberSaveable { mutableStateOf(false) }
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
     val fabScale by animateFloatAsState(
@@ -115,12 +132,53 @@ fun AddFlightDialog(
         label = "addFlightFade",
     )
     val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val invalidBoardingPass = stringResource(R.string.invalid_boarding_pass)
+    val scanPrompt = stringResource(R.string.scan_prompt)
+
+    // Reuses the same JourneyApps scanner and IATA BCBP parser as the ticket screen.
+    val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val contents = result.contents
+        if (!contents.isNullOrBlank()) {
+            val parsed = BoardingPassParser.parse(
+                rawInput = contents,
+                format = BarcodeFormat.fromName(result.formatName),
+            )
+            if (parsed == null || !parsed.isUsable) {
+                message = invalidBoardingPass
+            } else {
+                viewModel.setBoardingPass(parsed)
+                viewModel.setQuery(parsed.carrier + parsed.flightNumber)
+                parsed.travelDate?.let { selectedDate = it.toString() }
+                message = null
+                step = 1
+            }
+        }
+    }
+
+    fun launchScanner() {
+        val options = ScanOptions().apply {
+            setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
+            setPrompt(scanPrompt)
+            setBeepEnabled(false)
+            setOrientationLocked(false)
+        }
+        focusManager.clearFocus()
+        keyboard?.hide()
+        scanLauncher.launch(options)
+    }
 
     val today = LocalDate.now()
     val date = runCatching { LocalDate.parse(selectedDate) }.getOrDefault(today)
 
     LaunchedEffect(step) {
-        if (step == 0) runCatching { focusRequester.requestFocus() }
+        if (step == 0) {
+            runCatching { focusRequester.requestFocus() }
+        } else {
+            focusManager.clearFocus()
+            keyboard?.hide()
+        }
     }
 
     LaunchedEffect(state) {
@@ -137,181 +195,216 @@ fun AddFlightDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
     ) {
-        Surface(
+        Box(
             modifier = Modifier
-                .widthIn(max = 620.dp)
-                .fillMaxWidth(0.95f)
-                .heightIn(max = 720.dp)
-                .imePadding()
-                .graphicsLayer {
-                    scaleX = fabScale
-                    scaleY = fabScale
-                    alpha = fabAlpha
-                    transformOrigin = TransformOrigin(1f, 1f)
-                },
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 16.dp, vertical = 20.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (step == 1) {
-                        IconButton(onClick = { step = 0 }) {
+            Surface(
+                modifier = Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth()
+                    .heightIn(max = 920.dp)
+                    .fillMaxHeight(0.94f)
+                    .graphicsLayer {
+                        scaleX = fabScale
+                        scaleY = fabScale
+                        alpha = fabAlpha
+                        transformOrigin = TransformOrigin(1f, 1f)
+                    },
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                tonalElevation = 2.dp,
+                shadowElevation = 8.dp,
+            ) {
+                Column(Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 40.dp, height = 4.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                                ),
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (step == 1) {
+                            IconButton(onClick = { step = 0 }) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = stringResource(R.string.cd_back),
+                                )
+                            }
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = if (step == 0) {
+                                    stringResource(R.string.add_flight_title)
+                                } else {
+                                    stringResource(R.string.choose_date)
+                                },
+                                style = MaterialTheme.typography.headlineSmall,
+                            )
+                            Text(
+                                text = if (step == 0) {
+                                    stringResource(R.string.search_flight_hint)
+                                } else {
+                                    stringResource(R.string.choose_date_hint)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(onClick = onDismiss) {
                             Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.cd_back),
+                                Icons.Filled.Close,
+                                contentDescription = stringResource(R.string.cd_close),
                             )
                         }
                     }
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = if (step == 0) {
-                                stringResource(R.string.add_flight_title)
-                            } else {
-                                stringResource(R.string.choose_date)
-                            },
-                            style = MaterialTheme.typography.headlineSmall,
-                        )
-                        Text(
-                            text = if (step == 0) {
-                                stringResource(R.string.search_flight_hint)
-                            } else {
-                                stringResource(R.string.choose_date_hint)
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            Icons.Filled.Close,
-                            contentDescription = stringResource(R.string.cd_close),
-                        )
-                    }
-                }
 
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = 460.dp)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp),
-                ) {
-                    Spacer(Modifier.height(12.dp))
-                    AnimatedContent(
-                        targetState = step,
-                        transitionSpec = { fadeIn() togetherWith fadeOut() },
-                        label = "addStep",
-                    ) { currentStep ->
-                        if (currentStep == 0) {
-                            SearchStep(
-                                query = query,
-                                recent = recent,
-                                suggestions = suggestions,
-                                focusRequester = focusRequester,
-                                onQueryChange = {
-                                    viewModel.setQuery(it)
-                                    message = null
-                                },
-                                onRecent = {
-                                    viewModel.setQuery(it)
-                                    step = 1
-                                },
-                                onSuggestion = {
-                                    viewModel.setQuery(it)
-                                },
-                                onNext = {
-                                    if (query.trim().length < 3) {
-                                        message = "Enter a flight number."
-                                    } else {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 24.dp),
+                    ) {
+                        Spacer(Modifier.height(8.dp))
+                        AnimatedContent(
+                            targetState = step,
+                            transitionSpec = { fadeIn() togetherWith fadeOut() },
+                            label = "addStep",
+                        ) { currentStep ->
+                            if (currentStep == 0) {
+                                SearchStep(
+                                    query = query,
+                                    recent = recent,
+                                    suggestions = suggestions,
+                                    focusRequester = focusRequester,
+                                    onQueryChange = {
+                                        viewModel.setQuery(it)
+                                        message = null
+                                    },
+                                    onRecent = {
+                                        viewModel.setQuery(it)
                                         step = 1
-                                    }
-                                },
+                                    },
+                                    onSuggestion = {
+                                        viewModel.setQuery(it)
+                                    },
+                                    onNext = {
+                                        if (query.trim().length < 3) {
+                                            message = "Enter a flight number."
+                                        } else {
+                                            step = 1
+                                        }
+                                    },
+                                    onScan = { launchScanner() },
+                                )
+                            } else {
+                                DateStep(
+                                    query = query,
+                                    date = date,
+                                    boardingPass = boardingPass,
+                                    friendOrFamily = friendOrFamily,
+                                    onFriendOrFamilyChange = { friendOrFamily = it },
+                                    onChangeDate = { showDatePicker = true },
+                                    quickDate = { chosen -> selectedDate = chosen.toString() },
+                                )
+                            }
+                        }
+
+                        if (message != null) {
+                            Spacer(Modifier.height(12.dp))
+                            Surface(
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            ) {
+                                Text(
+                                    text = message.orEmpty(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(12.dp),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 20.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (state is AddFlightState.Loading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                            )
+                            Spacer(Modifier.padding(6.dp))
+                            Text(
+                                text = stringResource(R.string.adding_flight),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         } else {
-                            DateStep(
-                                query = query,
-                                date = date,
-                                onChangeDate = { showDatePicker = true },
-                                quickDate = { chosen -> selectedDate = chosen.toString() },
-                            )
-                        }
-                    }
-
-                    if (message != null) {
-                        Spacer(Modifier.height(12.dp))
-                        Surface(
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        ) {
-                            Text(
-                                text = message.orEmpty(),
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(12.dp),
-                            )
-                        }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (state is AddFlightState.Loading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
-                        )
-                        Spacer(Modifier.padding(6.dp))
-                        Text(
-                            text = stringResource(R.string.adding_flight),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else {
-                        TextButton(onClick = onDismiss) {
-                            Text(stringResource(R.string.cancel))
-                        }
-                        Spacer(Modifier.padding(4.dp))
-                        androidx.compose.material3.Button(
-                            onClick = {
-                                if (step == 0) {
-                                    if (query.trim().length < 3) {
-                                        message = "Enter a flight number."
+                            TextButton(onClick = onDismiss) {
+                                Text(stringResource(R.string.cancel))
+                            }
+                            Spacer(Modifier.padding(4.dp))
+                            androidx.compose.material3.Button(
+                                onClick = {
+                                    if (step == 0) {
+                                        if (query.trim().length < 3) {
+                                            message = "Enter a flight number."
+                                        } else {
+                                            step = 1
+                                        }
                                     } else {
-                                        step = 1
+                                        viewModel.add(query, date, isFriendOrFamily = friendOrFamily)
                                     }
-                                } else {
-                                    viewModel.add(query, date)
-                                }
-                            },
-                            enabled = query.trim().length >= 3,
-                        ) {
-                            Icon(
-                                if (step == 0) {
-                                    Icons.AutoMirrored.Filled.ArrowForward
-                                } else {
-                                    Icons.Filled.Add
                                 },
-                                contentDescription = null,
-                            )
-                            Spacer(Modifier.padding(3.dp))
-                            Text(
-                                if (step == 0) {
-                                    stringResource(R.string.done)
-                                } else {
-                                    stringResource(R.string.add_to_my_flights)
-                                },
-                            )
+                                enabled = query.trim().length >= 3,
+                            ) {
+                                Icon(
+                                    if (step == 0) {
+                                        Icons.AutoMirrored.Filled.ArrowForward
+                                    } else {
+                                        Icons.Filled.Add
+                                    },
+                                    contentDescription = null,
+                                )
+                                Spacer(Modifier.padding(3.dp))
+                                Text(
+                                    if (step == 0) {
+                                        stringResource(R.string.done)
+                                    } else {
+                                        stringResource(R.string.add_to_my_flights)
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -360,6 +453,7 @@ private fun SearchStep(
     onRecent: (String) -> Unit,
     onSuggestion: (String) -> Unit,
     onNext: () -> Unit,
+    onScan: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
     OutlinedTextField(
@@ -383,10 +477,21 @@ private fun SearchStep(
         ),
     )
 
+    Spacer(Modifier.height(14.dp))
+    OutlinedButton(
+        onClick = onScan,
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Icon(Icons.Filled.QrCode, contentDescription = null)
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.scan_boarding_pass))
+    }
+
     if (recent.isNotEmpty() && query.isBlank()) {
         Spacer(Modifier.height(18.dp))
         Text(
-            text = stringResource(R.string.quick_dates).uppercase(),
+            text = stringResource(R.string.history).uppercase(),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -460,6 +565,9 @@ private fun SearchStep(
 private fun DateStep(
     query: String,
     date: LocalDate,
+    boardingPass: BoardingPass?,
+    friendOrFamily: Boolean,
+    onFriendOrFamilyChange: (Boolean) -> Unit,
     onChangeDate: () -> Unit,
     quickDate: (LocalDate) -> Unit,
 ) {
@@ -496,9 +604,38 @@ private fun DateStep(
         }
     }
 
+    if (boardingPass != null) {
+        Spacer(Modifier.height(12.dp))
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.QrCode, contentDescription = null)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.boarding_pass),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Text(
+                        text = boardingPass.carrier + boardingPass.flightNumber +
+                            " · " + boardingPass.routeLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
+    }
+
     Spacer(Modifier.height(16.dp))
     Text(
-        text = stringResource(R.string.quick_dates).uppercase(),
+        text = stringResource(R.string.history).uppercase(),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -515,6 +652,38 @@ private fun DateStep(
                 selected = value == date,
                 onClick = { quickDate(value) },
                 label = { Text(label) },
+            )
+        }
+    }
+
+    Spacer(Modifier.height(20.dp))
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .clickable { onFriendOrFamilyChange(!friendOrFamily) },
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.friend_or_family),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    text = stringResource(R.string.friend_or_family_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Switch(
+                checked = friendOrFamily,
+                onCheckedChange = onFriendOrFamilyChange,
             )
         }
     }

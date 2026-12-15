@@ -74,7 +74,11 @@ class BackupManager(
             }
 
             val rows = parsed.flights.map { it.copy(id = 0) }
-            dao.insertAll(rows).count { it != -1L }
+            val inserted = dao.insertAll(rows).count { it != -1L }
+            dao.getAll()
+                .filter { it.isFriendOrFamily }
+                .forEach { reminders.schedule(it.toDomain()) }
+            inserted
         }
     }
 

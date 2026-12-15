@@ -90,6 +90,7 @@ data class FlightEntity(
 
     val createdAtUtc: Long = System.currentTimeMillis(),
     val lastRefreshedUtc: Long? = null,
+    val isFriendOrFamily: Boolean = false,
 ) {
     fun toDomain(): Flight {
         val boardingPass = ticketRaw
@@ -172,6 +173,7 @@ data class FlightEntity(
             boardingPass = boardingPass,
             createdAt = Instant.ofEpochMilli(createdAtUtc),
             lastRefreshedAt = lastRefreshedUtc?.let(Instant::ofEpochMilli),
+            isFriendOrFamily = isFriendOrFamily,
         )
     }
 }

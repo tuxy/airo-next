@@ -66,6 +66,25 @@ class FlightRefreshWorker(
     }
 }
 
+/** Deletes friend/family flights two hours after their arrival. */
+class FriendFlightCleanupWorker(
+    context: Context,
+    params: WorkerParameters,
+) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val app = applicationContext as? AiroApp ?: return Result.failure()
+        return try {
+            app.container.repository.cleanupExpiredFriendFlights()
+            com.tuxy.airo.widget.AiroWidgets.updateAll(applicationContext)
+            Result.success()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Result.retry()
+        }
+    }
+}
+
 /** Posts a reminder when no alarm service was usable (rare fallback). */
 class ReminderNotificationWorker(
     context: Context,
@@ -99,14 +118,17 @@ class MaintenanceWorker(
         val container = app.container
         val settings = container.settings.current()
         val now = Instant.now()
-        val upcoming = container.repository.getAllFlights()
+        val allFlights = container.repository.getAllFlights()
+        val upcoming = allFlights
             .filter { it.isUpcoming(now) && it.status != FlightStatus.Cancelled }
+        val friends = allFlights.filter { it.isFriendOrFamily }
 
         if (settings.alertsEnabled) {
             upcoming.forEach { container.reminders.schedule(it) }
         } else {
-            upcoming.forEach { container.reminders.cancel(it) }
+            upcoming.forEach { container.reminders.cancelReminder(it) }
         }
+        friends.forEach { container.reminders.schedule(it) }
 
         runCatching { container.refreshScheduler.reschedule() }
 

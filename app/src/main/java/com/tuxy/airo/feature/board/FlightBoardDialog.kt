@@ -19,6 +19,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -61,8 +62,11 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tuxy.airo.R
+import com.tuxy.airo.core.model.AirportDelayIndex
+import com.tuxy.airo.core.model.AirportDelayIndexCalculator
 import com.tuxy.airo.core.model.BoardDirection
 import com.tuxy.airo.core.model.BoardFlight
+import com.tuxy.airo.core.model.DelayIndexLevel
 import com.tuxy.airo.core.model.FlightStatus
 import com.tuxy.airo.core.time.AiroTime
 import com.tuxy.airo.data.prefs.Settings
@@ -202,6 +206,9 @@ private fun BoardPage(
     val settings by container.settings.settings
         .collectAsStateWithLifecycle(initialValue = Settings())
     val zone = state.zoneId
+    val delayIndex = remember(state.board) {
+        state.board?.flights?.let(AirportDelayIndexCalculator::calculate)
+    }
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -231,6 +238,10 @@ private fun BoardPage(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.outline,
                 )
+                if (delayIndex != null) {
+                    Spacer(Modifier.height(4.dp))
+                    DelayIndexBadge(delayIndex)
+                }
             }
             IconButton(onClick = viewModel::load, enabled = !state.loading) {
                 Icon(
@@ -318,6 +329,77 @@ private fun BoardPage(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DelayIndexBadge(index: AirportDelayIndex, modifier: Modifier = Modifier) {
+    val colors = when (index.level) {
+        DelayIndexLevel.Low -> MaterialTheme.colorScheme.primaryContainer to
+            MaterialTheme.colorScheme.onPrimaryContainer
+        DelayIndexLevel.Moderate -> MaterialTheme.colorScheme.secondaryContainer to
+            MaterialTheme.colorScheme.onSecondaryContainer
+        DelayIndexLevel.High -> MaterialTheme.colorScheme.errorContainer to
+            MaterialTheme.colorScheme.onErrorContainer
+    }
+    val level = when (index.level) {
+        DelayIndexLevel.Low -> stringResource(R.string.board_delay_level_low)
+        DelayIndexLevel.Moderate -> stringResource(R.string.board_delay_level_moderate)
+        DelayIndexLevel.High -> stringResource(R.string.board_delay_level_high)
+    }
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                shape = CircleShape,
+                color = colors.first,
+                contentColor = colors.second,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .size(5.dp)
+                            .background(colors.second, CircleShape),
+                    )
+                    Text(
+                        text = stringResource(R.string.board_delay_index_badge, index.score),
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = level,
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.second,
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = if (index.averageDelayMinutes > 0) {
+                stringResource(
+                    R.string.board_delay_detail,
+                    index.averageDelayMinutes,
+                    index.delayedFlights,
+                    index.assessedFlights,
+                )
+            } else {
+                stringResource(
+                    R.string.board_delay_detail_on_time,
+                    index.delayedFlights,
+                    index.assessedFlights,
+                )
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.outline,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

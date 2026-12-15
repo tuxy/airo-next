@@ -133,6 +133,7 @@ object FlightMapper {
             ticketFormat = existing?.ticketFormat ?: com.tuxy.airo.core.model.BarcodeFormat.Unknown.name,
             createdAtUtc = existing?.createdAtUtc ?: now.toEpochMilli(),
             lastRefreshedUtc = now.toEpochMilli(),
+            isFriendOrFamily = existing?.isFriendOrFamily ?: false,
         )
     }
 

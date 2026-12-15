@@ -1,5 +1,6 @@
 package com.tuxy.airo.feature.flights
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -123,6 +124,17 @@ fun FlightsScreen(
     val searchFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
+
+    // Back closes search instead of leaving the list (or exiting the app).
+    // This handler is only enabled while the search field is open, so it never
+    // shadows the root tab handler when search is idle.
+    BackHandler(enabled = searchActive) {
+        searchActive = false
+        query = ""
+        selectedFlightIds = emptySet()
+        focusManager.clearFocus()
+        keyboard?.hide()
+    }
 
     LaunchedEffect(searchActive) {
         if (searchActive) {

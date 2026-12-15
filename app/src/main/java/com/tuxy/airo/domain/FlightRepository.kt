@@ -72,7 +72,7 @@ class FlightRepository(
 
     suspend fun getAllFlights(): List<Flight> = dao.getAll().map(FlightEntity::toDomain)
 
-    suspend fun addFlight(rawNumber: String, date: LocalDate): AddFlightResult =
+    suspend fun addFlight(rawNumber: String, date: LocalDate, isFriendOrFamily: Boolean = false): AddFlightResult =
         withContext(Dispatchers.IO) {
             val number = normalizeFlightNumber(rawNumber)
             if (number.length < 3) {
@@ -96,7 +96,7 @@ class FlightRepository(
             val existing = dao.findByKey(mapped.callSign, mapped.scheduledDepartureUtc)
             if (existing != null) return@withContext AddFlightResult.Duplicate
 
-            val id = dao.insert(mapped)
+            val id = dao.insert(mapped.copy(isFriendOrFamily = isFriendOrFamily))
             if (id == -1L) return@withContext AddFlightResult.Duplicate
 
             val flight = dao.getById(id)?.toDomain() ?: return@withContext AddFlightResult.NoFlight
@@ -120,8 +120,13 @@ class FlightRepository(
         val candidates = all
             .map(FlightEntity::toDomain)
             .filter { flight ->
+                val recentlyStale = flight.status in setOf(
+                    FlightStatus.Departed,
+                    FlightStatus.EnRoute,
+                    FlightStatus.Approaching,
+                ) && flight.effectiveArrival.isAfter(now.minus(Duration.ofDays(2)))
                 flight.status != FlightStatus.Cancelled &&
-                    flight.effectiveArrival.isAfter(now) &&
+                    (flight.effectiveArrival.isAfter(now) || recentlyStale) &&
                     flight.effectiveDeparture.isBefore(horizon)
             }
 
@@ -207,6 +212,31 @@ class FlightRepository(
             is ApiResult.Failure -> RefreshResult.Failure(result)
         }
     }
+
+    suspend fun cleanupExpiredFriendFlights(now: Instant = Instant.now()) =
+        withContext(Dispatchers.IO) {
+            val expired = dao.getAll()
+                .map(FlightEntity::toDomain)
+                .filter {
+                    it.isFriendOrFamily &&
+                        !it.effectiveArrival.plus(Duration.ofHours(2)).isAfter(now)
+                }
+            if (expired.isNotEmpty()) {
+                expired.forEach { flight ->
+                    reminders.cancelFlightFromCleanup(flight)
+                    dao.getById(flight.id)?.let { dao.delete(it) }
+                }
+                onFlightsChanged?.invoke()
+            }
+            // Re-arm cleanup for remaining friend flights whose arrival moved.
+            dao.getAll()
+                .map(FlightEntity::toDomain)
+                .filter {
+                    it.isFriendOrFamily &&
+                        it.effectiveArrival.plus(Duration.ofHours(2)).isAfter(now)
+                }
+                .forEach { reminders.schedule(it) }
+        }
 
     suspend fun deleteFlight(flight: Flight) = withContext(Dispatchers.IO) {
         val entity = dao.getById(flight.id) ?: return@withContext

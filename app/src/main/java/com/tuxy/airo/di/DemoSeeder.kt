@@ -100,6 +100,49 @@ class DemoSeeder(
             )
         }
 
+        // Second leg for a visible LHR connection in Journey/Flights.
+        val jfk = ZoneId.of("America/New_York")
+        val connectionDeparture = LocalDate.now().plusDays(1)
+            .atTime(LocalTime.of(21, 30)).atZone(lhr)
+        val connectionArrival = connectionDeparture.plusHours(8)
+            .withZoneSameInstant(jfk)
+        if (dao.findByKey("BA 117", connectionDeparture.toInstant().toEpochMilli()) == null) {
+            dao.insert(
+                FlightEntity(
+                    callSign = "BA 117",
+                    airlineName = "British Airways",
+                    airlineIata = "BA",
+                    airlineIcao = "BAW",
+                    originIata = "LHR",
+                    originIcao = "EGLL",
+                    originName = "Heathrow",
+                    originCity = "London",
+                    originCountry = "GB",
+                    originLat = 51.4706,
+                    originLon = -0.461941,
+                    originTimezone = "Europe/London",
+                    destinationIata = "JFK",
+                    destinationIcao = "KJFK",
+                    destinationName = "John F. Kennedy",
+                    destinationCity = "New York",
+                    destinationCountry = "US",
+                    destinationLat = 40.6413,
+                    destinationLon = -73.7781,
+                    destinationTimezone = "America/New_York",
+                    scheduledDepartureUtc = connectionDeparture.toInstant().toEpochMilli(),
+                    scheduledArrivalUtc = connectionArrival.toInstant().toEpochMilli(),
+                    status = FlightStatus.Expected.name,
+                    statusUpdatedUtc = now.toEpochMilli(),
+                    departureTerminal = "5",
+                    departureGate = "B42",
+                    aircraftModel = "Boeing 777-300ER",
+                    distanceKm = 5539.0,
+                    createdAtUtc = now.toEpochMilli(),
+                    lastRefreshedUtc = now.toEpochMilli(),
+                ),
+            )
+        }
+
         seedPast(
             callSign = "QF 1",
             airline = "Qantas",

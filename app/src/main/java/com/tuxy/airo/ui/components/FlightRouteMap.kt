@@ -58,6 +58,7 @@ private object SharedFlightMap {
     var view: MapView? = null
     var map: MapLibreMap? = null
     var styleKey: Int? = null
+    var ready: Boolean = false
 }
 
 /**
@@ -112,6 +113,7 @@ fun FlightRouteMap(
                     shared.view = null
                     shared.map = null
                     shared.styleKey = null
+                    shared.ready = false
                     MapView(ctx).also {
                         it.setBackgroundColor(android.graphics.Color.rgb(14, 42, 61))
                         shared.view = it
@@ -123,6 +125,7 @@ fun FlightRouteMap(
                 view.isLongClickable = false
                 view.descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
                 view.also { mapView = it }
+                styleReady = shared.ready
                 view.getMapAsync { mapLibreMap ->
                     map = mapLibreMap
                     shared.map = mapLibreMap
@@ -137,12 +140,14 @@ fun FlightRouteMap(
                     }
                     val key = styleJson.hashCode()
                     if (shared.styleKey == key) {
+                        shared.ready = true
                         styleReady = true
                         drawRoute(mapLibreMap, currentFlight, ctx)
                     } else {
                         shared.styleKey = key
                         if (styleJson != null) {
                             mapLibreMap.setStyle(Style.Builder().fromJson(styleJson)) {
+                                shared.ready = true
                                 styleReady = true
                                 drawRoute(mapLibreMap, currentFlight, ctx)
                             }
@@ -153,6 +158,7 @@ fun FlightRouteMap(
                                 "https://tiles.openfreemap.org/styles/positron"
                             }
                             mapLibreMap.setStyle(style) {
+                                shared.ready = true
                                 styleReady = true
                                 drawRoute(mapLibreMap, currentFlight, ctx)
                             }
@@ -161,8 +167,7 @@ fun FlightRouteMap(
                 }
                 view
             },
-            onRelease = { view ->
-                view.onPause()
+            onRelease = {
                 mapView = null
                 map = null
             },
@@ -192,6 +197,7 @@ fun FlightRouteMap(
             SharedFlightMap.styleKey = key
             if (styleJson != null) {
                 mapLibreMap.setStyle(Style.Builder().fromJson(styleJson)) {
+                    SharedFlightMap.ready = true
                     drawRoute(mapLibreMap, currentFlight, context)
                 }
             }

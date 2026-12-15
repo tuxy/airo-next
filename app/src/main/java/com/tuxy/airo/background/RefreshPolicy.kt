@@ -40,6 +40,18 @@ object RefreshPolicy {
         val upcoming = flights.filter {
             it.isUpcoming(now) && it.status != FlightStatus.Cancelled
         }
+        val awaitingLanding = flights.filter {
+            it.status in setOf(
+                FlightStatus.Departed,
+                FlightStatus.EnRoute,
+                FlightStatus.Approaching,
+            ) &&
+                !it.effectiveArrival.isAfter(now) &&
+                it.effectiveArrival.isAfter(now.minus(Duration.ofDays(2)))
+        }
+        if (awaitingLanding.isNotEmpty()) {
+            return RefreshPlan(Duration.ofMinutes(15), RefreshReason.ActiveFlight)
+        }
         if (upcoming.isEmpty()) {
             return RefreshPlan(null, RefreshReason.NoUpcomingFlights)
         }

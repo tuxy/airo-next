@@ -116,6 +116,9 @@
     <string name="choose_date">Choose a date</string>
     <string name="choose_date_hint">Schedules are available from about 8 months in the past to 8 months ahead.</string>
     <string name="add_to_my_flights">Add to my flights</string>
+    <string name="history">History</string>
+    <string name="friend_or_family">Friend or family</string>
+    <string name="friend_or_family_hint">Exclude this flight from your own travel stats.</string>
     <string name="adding_flight">Adding flight…</string>
     <string name="flight_added">Flight added</string>
     <string name="duplicate_flight">That flight is already in your list</string>
@@ -233,6 +236,31 @@
     <string name="hours">%1$s h</string>
     <string name="co2_kg_value">%1$s kg</string>
     <string name="stats_carbon_note">Estimates use great-circle distance for economy travel. They are indicative, not a carbon offset calculation.</string>
+    <string name="stats_avg_flight">Average flight</string>
+    <string name="stats_avg_distance">Average distance</string>
+    <string name="stats_co2_per_flight">CO₂e per flight</string>
+    <string name="stats_busiest_year">Busiest year</string>
+    <string name="stats_busiest_month">Busiest month</string>
+    <string name="stats_longest_flight">Longest flight</string>
+    <string name="stats_most_flown_route">Most flown route</string>
+    <string name="stats_most_flown_airline">Most flown airline</string>
+    <string name="stats_highlights">Trip highlights</string>
+    <string name="stats_timeline">Travel timeline</string>
+    <string name="stats_timeline_flights_by_year">Flights by year</string>
+    <string name="stats_timeline_distance_by_year">Distance by year</string>
+    <string name="stats_timeline_flights_by_month">Flights by month · %1$d</string>
+    <string name="stats_timeline_distance_by_month">Distance by month · %1$d</string>
+    <string name="stats_chart_flights">Flights</string>
+    <string name="stats_chart_distance">Distance</string>
+    <string name="stats_chart_peak">Peak %1$s</string>
+    <string name="stats_domestic_vs_international">Domestic vs international</string>
+    <string name="stats_domestic">Domestic</string>
+    <string name="stats_international">International</string>
+    <string name="stats_longest_flight_detail">%1$s km · %2$s</string>
+    <plurals name="stats_flights_count">
+        <item quantity="one">%d flight</item>
+        <item quantity="other">%d flights</item>
+    </plurals>
     <string name="year_label">%1$d</string>
     <string name="flight_legs">%1$d legs</string>
     <string name="route_arrow">%1$s to %2$s</string>
@@ -435,7 +463,6 @@
     <string name="exact_alarms_needed">Exact reminders are off. Allow exact alarms so departure reminders arrive on time.</string>
     <string name="no_ticket">No boarding pass stored. Scan one with the button above.</string>
     <string name="date">Date</string>
-    <string name="quick_dates">Quick dates</string>
     <string name="no_other_flights">No other flights in this list.</string>
     <string name="settings_last_checked">Last checked</string>
     <string name="settings_next_check">Next check</string>
@@ -539,6 +566,12 @@
     <string name="board_flight">FLIGHT</string>
     <string name="board_status">STATUS</string>
     <string name="board_time_note">Local time · struck-through = scheduled, coloured = expected</string>
+    <string name="board_delay_index_badge">Delay index %1$d/10</string>
+    <string name="board_delay_level_low">Low</string>
+    <string name="board_delay_level_moderate">Moderate</string>
+    <string name="board_delay_level_high">High</string>
+    <string name="board_delay_detail">Avg +%1$d min · %2$d of %3$d delayed</string>
+    <string name="board_delay_detail_on_time">On schedule · %1$d of %2$d delayed</string>
     <string name="flight_stages">Flight stages</string>
     <string name="swipe_for_stages">Swipe</string>
     <string name="take_off">Take-off</string>

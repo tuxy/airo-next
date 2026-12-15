@@ -250,9 +250,13 @@ class SettingsViewModel(
         val current = settingsRepository.current()
         val now = Instant.now()
         repository.getAllFlights()
-            .filter { it.isUpcoming(now) }
+            .filter { it.isUpcoming(now) || it.isFriendOrFamily }
             .forEach { flight ->
-                if (current.alertsEnabled) reminders.schedule(flight) else reminders.cancel(flight)
+                when {
+                    flight.isFriendOrFamily -> reminders.schedule(flight)
+                    current.alertsEnabled -> reminders.schedule(flight)
+                    else -> reminders.cancelReminder(flight)
+                }
             }
     }
 

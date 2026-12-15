@@ -40,6 +40,7 @@ data class Flight(
     val boardingPass: BoardingPass? = null,
     val createdAt: Instant = Instant.EPOCH,
     val lastRefreshedAt: Instant? = null,
+    val isFriendOrFamily: Boolean = false,
 ) {
     /** Estimated or actual departure. Runway movement wins once it happens. */
     val effectiveDeparture: Instant

@@ -36,6 +36,7 @@ class ReminderScheduler(
         context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
 
     suspend fun schedule(flight: Flight) {
+        if (flight.isFriendOrFamily) scheduleFriendCleanup(flight)
         val prefs = settings.current()
         if (!prefs.alertsEnabled || flight.id == 0L) {
             cancelReminder(flight)
@@ -96,17 +97,43 @@ class ReminderScheduler(
         }
     }
 
-    private fun cancelReminder(flight: Flight) {
+    private fun scheduleFriendCleanup(flight: Flight) {
+        if (flight.id == 0L) return
+        val trigger = flight.effectiveArrival.plus(Duration.ofHours(2))
+        val delay = Duration.between(Instant.now(), trigger).toMillis().coerceAtLeast(0L)
+        val request = OneTimeWorkRequestBuilder<FriendFlightCleanupWorker>()
+            .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+            .addTag(TAG)
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            friendCleanupName(flight.id),
+            ExistingWorkPolicy.REPLACE,
+            request,
+        )
+    }
+
+    private fun friendCleanupName(id: Long) = "airo-friend-cleanup-$id"
+
+    fun cancelReminder(flight: Flight) {
         if (flight.id == 0L) return
         alarmManager?.cancel(reminderIntent(flight))
         WorkManager.getInstance(context).cancelUniqueWork(workName(flight.id))
         FlightNotifications.cancelReminder(context, flight.id)
     }
 
+    /** Used while a friend-cleanup worker deletes the flight that triggered it. */
+    fun cancelFlightFromCleanup(flight: Flight) {
+        if (flight.id == 0L) return
+        alarmManager?.cancel(reminderIntent(flight))
+        WorkManager.getInstance(context).cancelUniqueWork(workName(flight.id))
+        FlightNotifications.cancelFlight(context, flight.id)
+    }
+
     fun cancel(flight: Flight) {
         if (flight.id == 0L) return
         alarmManager?.cancel(reminderIntent(flight))
         WorkManager.getInstance(context).cancelUniqueWork(workName(flight.id))
+        WorkManager.getInstance(context).cancelUniqueWork(friendCleanupName(flight.id))
         FlightNotifications.cancelFlight(context, flight.id)
     }
 
