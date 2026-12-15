@@ -4,6 +4,9 @@
 `4019038` ("Update ticket preview", 2026-12-15), 32 commits in total, starting
 with the initial rewrite `7930290` ("Airo 2.0.0: complete Material 3 Expressive
 rewrite"). Tag `v2.0.0` points at `7930290`, **not** at HEAD (31 commits behind).
+This handoff also records the subsequent foldable/release work (`8eaf378`,
+`7bc1023`, `3396b27`); the base hash/tag counts above describe the snapshot the
+code analysis started from.
 The tree was clean at initial inspection; subsequent foldable and release work
 added release automation and rail/hinge changes. Sections 4 and 16 describe the
 current state at handoff; base hash/tag/version references remain the earlier
