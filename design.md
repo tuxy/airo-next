@@ -3,16 +3,17 @@
 **Snapshot.** Repository `/home/tuxy/Documents/projects/airo-next`, branch `main`, HEAD
 `4019038` ("Update ticket preview", 2026-12-15), 32 commits in total, starting
 with the initial rewrite `7930290` ("Airo 2.0.0: complete Material 3 Expressive
-rewrite"). Tag `v2.0.0` points at `7930290`, **not** at HEAD (31 commits behind).
-This handoff also records the subsequent foldable/release work (`8eaf378`,
-`7bc1023`, `3396b27`); the base hash/tag counts above describe the snapshot the
-code analysis started from.
+rewrite"). The stale local tag `v2.0.0` that pointed at `7930290` was removed
+during versioning cleanup; the first real release is produced by the `main`
+Actions workflow at the current `main` commit. This handoff also records the
+subsequent foldable/release work (`8eaf378`, `7bc1023`, `3396b27`); the base
+hash counts above describe the snapshot the code analysis started from.
 The tree was clean at initial inspection; subsequent foldable and release work
-added release automation and rail/hinge changes. Sections 4 and 16 describe the
-current state at handoff; base hash/tag/version references remain the earlier
-snapshot unless stated. Single Gradle module `:app`, app id
+added release automation, versioning cleanup and rail/hinge changes. Sections 4
+and 16 describe the current state at handoff; base hash/version references remain
+the earlier snapshot unless stated. Single Gradle module `:app`, app id
 `com.tuxy.airo` (debug id `com.tuxy.airo.debug`), versionName `2.0.0`, versionCode
-`20000`, minSdk 26 / targetSdk 36 / compileSdk 37.
+`20000` from `version.properties`, minSdk 26 / targetSdk 36 / compileSdk 37.
 
 This document records the current implementation and the history that produced it.
 It is based on a read-only inspection of the repository (source, manifest, Gradle,
@@ -1676,62 +1677,53 @@ args enable dynamic agent loading.
 
 ### 16.1 Current repository state
 
-- **CI is release-only as of final review.** The initial rewrite had no CI.
-  Recent work added `.github/workflows/release.yml` and
-  `docs/RELEASING.md`; there is still no push/PR build, lint or test workflow.
-  The original Airo had Android Build, Android Release and airline-data update
-  workflows; only the release half has been recreated here.
-  `CONTRIBUTING.md` still asks contributors to run
-  `./gradlew :app:testDebugUnitTest :app:assembleDebug` and keep pure tests.
-- **Release workflow:** triggered by pushing a `v*` tag or manual
-  `workflow_dispatch` with a tag. It resolves/validates the version, checks out
-  the tag with `actions/checkout@v7`, verifies the tag equals `versionName` in
-  `app/build.gradle.kts`, requires all release-signing secrets, sets up JDK 21
-  and Android platform/build-tools 37, runs `:app:testDebugUnitTest` and
+- **Branches:** `dev` is the working branch; `main` is the release branch.
+  `.github/workflows/ci.yml` runs tests + lint only on `dev` pushes and on pull
+  requests to `dev`/`main`. `.github/workflows/main.yml` runs on every push to
+  `main` (and manual dispatch): tests/lint, signed release build, workflow
+  artifact upload, and a GitHub Release when the version has not been released.
+- **Release workflow:** reads `version.properties`, requires proper semver and a
+  positive `VERSION_CODE`, checks the four signing secrets, sets up JDK 21 and
+  Android platform/build-tools 37, runs `:app:testDebugUnitTest` +
   `:app:lintDebug`, builds signed `:app:assembleRelease :app:bundleRelease` with
-  `--no-configuration-cache -PrequireReleaseSigning=true`, deletes the decoded
-  keystore, stages APK + AAB + gzipped R8 mapping + `SHA256SUMS`, uploads them
-  to the run and creates/updates a GitHub Release (`contents: write`).
-- **Signing inputs:** preferred secrets/env vars are
-  `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
-  `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`; legacy `RELEASE_STORE_FILE`,
-  `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD` are
-  still supported. The base64 keystore is decoded during configuration to
-  `build/signing/airo-release.keystore` (owner-only, git-ignored), which is why
-  the build needs `--no-configuration-cache`. Local builds without any signing
-  input still fall back to the debug key; `-PrequireReleaseSigning=true` fails
-  instead of publishing a debug-signed build. CI supplies real secrets.
-  `.gitignore` now excludes `*.jks`, `*.keystore`, `*.p12`, `*.jks.b64` and
-  `.secrets`.
-- **The workflow verifies the APK signature with `apksigner verify`, but there
-  is no instrumented test job, no dependency audit, no certificate-fingerprint
-  assertion, and no Play/store publishing.** `docs/RELEASING.md` documents keystore generation, secret setup,
-  tag/version rules, local builds and `act` validation.
+  `--no-configuration-cache -PrequireReleaseSigning=true`, verifies the APK with
+  `apksigner verify --print-certs`, stages APK/AAB/mapping/`SHA256SUMS`, uploads
+  the files to the run, and creates a GitHub Release when `v<VERSION_NAME>` does
+  not exist. If the release exists, the build still runs but the release is not
+  overwritten. A tag without a release fails the run. The release action creates
+  the tag at the pushed `main` commit.
+- **Versioning:** `version.properties` (`VERSION_NAME`, `VERSION_CODE`) is the
+  single source of truth. `app/build.gradle.kts` reads and validates it; both
+  workflows read the same file. The initial `v2.0.0` tag that pointed at the
+  first rewrite commit was removed during versioning cleanup; the first real
+  release is produced by the main workflow at the current `main` commit.
+- **Signing inputs:** GitHub Actions secrets `ANDROID_KEYSTORE_BASE64`,
+  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`; legacy
+  `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`,
+  `RELEASE_KEY_PASSWORD` remain supported locally. The base64 keystore is decoded
+  during configuration to `build/signing/airo-release.keystore` (owner-only,
+  git-ignored), hence `--no-configuration-cache`. Local builds without signing
+  input fall back to the debug key; `-PrequireReleaseSigning=true` fails closed.
+  The release JKS lives outside the repo and is not committed. `.gitignore`
+  excludes `*.jks`, `*.keystore`, `*.p12`, `*.jks.b64` and `.secrets`.
+- **Not covered:** no instrumented test job, dependency audit,
+  certificate-fingerprint assertion, Play/store publishing, automatic version
+  bump, or dev APK build. `docs/RELEASING.md` documents key generation, secrets,
+  version/branch rules, local builds and `act` validation.
 - Local build requirements: `local.properties` with `sdk.dir` (example in
   `local.properties.example`), JDK 17+ (CI uses JDK 21), Android SDK platform
   37/build-tools 37, Gradle wrapper downloads 9.7.1. Commands:
   `./gradlew :app:assembleDebug`, `./gradlew --no-configuration-cache
   :app:assembleRelease`, `./gradlew :app:testDebugUnitTest`,
-  `./gradlew :app:lintDebug`. README documents the signing variables and points
-  to `docs/RELEASING.md`; it still claims 31 tests (current is 48).
+  `./gradlew :app:lintDebug`.
 - `dist/` holds locally built artifacts (APKs/mappings are git-ignored and not
   committed). Current files: `airo-2.0.0-debug.apk` (debug package),
   `airo-2.0.0-release-debugkey.apk` (R8/minified, signature = Android debug
   key), `airo-2.0.0-release-mapping.txt.gz`, `README.md`, `SHA256SUMS`.
-  `dist/README.md` warns the release-debugkey build is **not** store-ready and
-  documents the debug demo launch. Its release certificate is the Android debug
-  certificate `C=US, O=Android, CN=Android Debug`, SHA-256
-  `482109b0cb4368ea6b61bd3b34b84cc47e6ab1ccfec200bc42da7a44657dd452`.
-- `app/build.gradle.kts` fixed values: `versionCode = 20000`, `versionName =
-  "2.0.0"` (unlike Airo 1, which read Gradle properties for versioning); bump
-  them and update the tag to release. Release is minified + resource-shrunk with
-  `proguard-rules.pro`; debug has `applicationIdSuffix=".debug"` and
-  `versionNameSuffix="-debug"`.
-- **Tag/version mismatch still applies:** `v2.0.0` points at the initial rewrite
-  commit, not HEAD; no new tag has been created for the 31 subsequent commits.
-  The release workflow checks tag == versionName, so building `v2.0.0` now would
-  publish the original rewrite state, not current HEAD. Release notes/test counts
-  are stale (README says 31 tests; current is 48).
+  `dist/README.md` warns the release-debugkey build is **not** store-ready; the
+  signed GitHub Release produced by Actions uses the real release JKS instead.
+- **Release settings:** minified + resource-shrunk with `proguard-rules.pro`;
+  debug has `applicationIdSuffix=".debug"` and `versionNameSuffix="-debug"`.
 
 ### 16.2 Build/privacy configuration that must be preserved
 
@@ -1758,18 +1750,16 @@ args enable dynamic agent loading.
 
 ### 16.3 Remaining CI/release expectations
 
-The release workflow above now covers tag validation, required secrets, tests +
-lint, signed APK/AAB, mapping/SHA and GitHub Release upload. Remaining work:
+The branch workflow now covers dev CI, main rebuilds, signed APK/AAB, mapping,
+SHA and GitHub Release creation. Remaining work:
 
-1. Add a **push/PR build workflow** like Airo 1's: run
-   `:app:testDebugUnitTest`, `:app:lintDebug`, then `:app:assembleDebug`, and
-   upload reports/APK. Today tests/lint only run on release tags/manual runs.
+1. Add an **dev APK build artifact** if desired; dev CI currently intentionally
+   runs tests + lint only.
 2. Add an explicit **certificate fingerprint assertion** to the release
-   workflow (the workflow already calls `apksigner verify --print-certs`), and
-   decide whether to sign/verify the AAB path as well.
-3. Keep versionCode/versionName intentionally bumped and tag the **correct
-   commit**; if a version changes, update `CHANGELOG.md`, `dist/`/`dist/README.md`
-   and the README verification claims. Never move an already-published tag.
+   workflow (it already calls `apksigner verify --print-certs`), and decide
+   whether to verify the AAB path as well.
+3. Version bumps are explicit in `version.properties`; update `CHANGELOG.md` and
+   `dist/`/`dist/README.md` when publishing. Never move an already-published tag.
 4. Preserve the privacy/security checks (no cleartext, no analytics/Play
    Services, no accidental location/Wi-Fi permissions) and the Room migration
    review for schema bumps.
@@ -1806,7 +1796,7 @@ direction.
 | 16 | **Change-detection blind spots** | Entire change event is skipped when `old.statusUpdatedAt == new.statusUpdatedAt`; cleared values are ignored; thresholds 5/10 min; status only reported if new is known. Manual refresh doesn't report at all (see #7). | Re-evaluate timestamp gate per field or fall back to field comparisons; document provider timestamp semantics; add tests for unchanged-timestamp changes. |
 | 17 | **Accessibility regressions** | Collapsed rail items (600–839 dp) have `Icon(contentDescription=null)` and `label=null`, so no accessible name; map attribution hidden; some strings hard-coded. | Add content descriptions/labels for rail icons, audit TalkBack for panes and widgets, extract remaining strings. |
 | 18 | **Localization incomplete** | Only `values/strings.xml`; old Vietnamese was not ported; hard-coded English in shell snackbars, add errors/duplicate messages, wallet type/format labels, board errors, widget labels, and some ticket copy. | Move hard-coded strings to resources, establish a translation workflow; keep English source of truth. |
-| 19 | **CI is release-only; stale release metadata** | New `.github/workflows/release.yml` handles signed releases, but there is no push/PR build-lint-test workflow, no instrumented tests, no certificate-fingerprint assertion; versionName/Code remain 2.0.0/20000; tag v2.0.0 is at the initial commit; local release can still fall back to debug signing; README says 31 tests. | Add a PR/push build workflow, bump/version/tag the current release state, add certificate-fingerprint assertion and coverage, refresh docs/counts. |
+| 19 | **Release/CI coverage gaps** | `dev` CI runs tests/lint only; `main` auto-releases when a new version is present. There are no instrumented tests, no certificate-fingerprint assertion, no dev APK artifact, and no automatic version bump; local release can still fall back to debug signing. | Add certificate-fingerprint assertion, coverage, and any desired dev APK artifact. |
 | 20 | **Journey UI does not use computed metrics** | Calculator computes `byMonth`, top routes/airlines/airports, domestic/international, busiest month; current screen shows year chips, map, summary, five number cards; legacy strings remain. | Either render timeline/top lists/highlights (with compact design) or remove unused strings/fields to avoid drift; note CO₂ note's economy wording vs cabin-aware total. |
 | 21 | **Map/static MapView lifecycle** | `SharedFlightMap` static holds a `MapView`/context; no destruction on details disposal, only on a different context; JourneyMap is destroyed onRelease. | Scope the shared view to a lifecycle owner or Activity/ViewModel with explicit destroy, or accept and document; test configuration changes. |
 | 22 | **Board model fields not shown** | `BoardFlight.terminal`, `gate`, `checkInDesk`, `aircraftModel/registration`, cargo/codeshare mapped but `BoardRow` renders only time, flight, counterpart and status. Delay index only on one page's window. | Show gate/terminal where useful (details says dense board); decide cargo display; expose window/aggregation; test canceled/diverted rows. |
@@ -1861,9 +1851,9 @@ direction.
 
 ### Immediate follow-up order
 
-1. Resolve documentation drift (#1) and finish CI/release hygiene (#19): add a
-   PR/push build workflow, add certificate-fingerprint assertion, and bump/tag the release
-   correctly — cheapest way to prevent regressions and misleading handoffs.
+1. Resolve documentation drift (#1) and finish CI/release hygiene (#19):
+   add a certificate-fingerprint assertion and keep version/release docs in sync
+   with `version.properties`.
 2. Migrate board to the cached `/board` contract and remove Preview (#2/#3);
    coordinate with the AiroAPI worker (`../airoapi`) using
    `docs/AIROAPI_FLIGHT_BOARD.md`.
@@ -1890,6 +1880,6 @@ direction.
 | Root tabs | Flights 0, Journey 1, Wallet 2, Settings 3 |
 | Activity extras | `flight_id`, `root_tab` |
 | FileProvider authority | `${applicationId}.fileprovider` |
-| Version | `2.0.0` / `20000`; tag `v2.0.0` at `7930290`, HEAD `4019038` |
+| Version | `2.0.0` / `20000` from `version.properties`; first Actions release at current `main` |
 
 *End of document.*

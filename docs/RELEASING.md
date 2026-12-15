@@ -1,289 +1,188 @@
 # Releasing Airo
 
-Airo releases are built and published by
-[`.github/workflows/release.yml`](../.github/workflows/release.yml).
-Pushing a version tag (`v*`) runs the pipeline; it can also be started by hand
-with **Actions → Release → Run workflow** and an existing tag.
+Airo has two branch roles:
 
-The pipeline:
+| Branch | Trigger | What runs |
+|---|---|---|
+| `dev` | push to `dev`, pull requests to `dev`/`main` | Standard CI: unit tests and lint only. No release build, no signing, no publishing. |
+| `main` | every push to `main` | Tests/lint, signed release APK + AAB build, artifact upload, and a GitHub Release when the version has not been released yet. |
 
-1. checks out the tag and verifies that the tag matches `versionName` in
-   `app/build.gradle.kts`;
-2. checks that all release-signing secrets are configured;
-3. installs JDK 21, Android SDK platform 37.0, build-tools 37.0.0 and Gradle;
-4. runs `:app:testDebugUnitTest` and `:app:lintDebug`;
-5. builds the minified, release-signed APK and AAB;
-6. uploads the APK, AAB, R8 mapping and `SHA256SUMS` to the workflow run;
-7. creates or updates the GitHub Release for the tag and attaches the same
-   files.
+The workflows are:
 
-The workflow token only has `contents: write`, which is what the Release API and
-asset upload need.
+- [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) — dev/PR CI
+- [`.github/workflows/main.yml`](../.github/workflows/main.yml) — main rebuild + release
+
+Do feature work on `dev`. Merge to `main` when the change should ship.
 
 ## Versioning
 
-`versionName` and `versionCode` live in `app/build.gradle.kts`. The tag must
-equal the `versionName` exactly, with a leading `v` in the tag:
+`version.properties` at the repository root is the single source of truth:
 
-| `versionName` | Tag |
-| --- | --- |
-| `2.0.0` | `v2.0.0` |
-| `2.1.0-rc.1` | `v2.1.0-rc.1` |
+```properties
+VERSION_NAME=2.0.0
+VERSION_CODE=20000
+```
 
-Bump `versionCode` to a value greater than every previously released APK. The
-workflow fails with an explicit error if the tag and `versionName` disagree, so
-a tag can never publish an APK whose reported version is different.
+- `VERSION_NAME` must be semver: `MAJOR.MINOR.PATCH`, optionally with a
+  pre-release suffix such as `2.1.0-rc.1`.
+- `VERSION_CODE` must be a positive integer greater than every previously
+  released APK.
+- `app/build.gradle.kts` reads the file and fails configuration if either value
+  is missing or invalid.
+- The main workflow reads the same file. It will not release a version whose
+  `VERSION_NAME` is not proper semver.
 
-## One-time setup
+### Main-branch release semantics
 
-### 1. Create the release keystore
+Every push to `main` rebuilds the signed release APK/AAB. It publishes a GitHub
+Release only when the release **does not already exist**:
 
-Keep the keystore outside the repository. Use a long random password and store
-a backup somewhere safe: an APK signed with a different key cannot update an
-installed Airo release.
+1. Read `VERSION_NAME` / `VERSION_CODE`.
+2. Look for the GitHub Release `v<VERSION_NAME>`.
+3. If that release exists, rebuild and upload the release files to the workflow
+   run, but do not overwrite the existing GitHub Release. Bump the version to
+   publish again.
+4. If no release exists and no tag with that name exists, build, verify and
+   create the release. The release action creates tag `v<VERSION_NAME>` at the
+   pushed `main` commit.
+5. If a tag exists without a matching release, the workflow fails rather than
+   guessing which commit the tag belongs to. Bump the version or delete the
+   stale tag.
+
+A manual **Actions → Main → Run workflow** follows the same logic. Publishing
+does not require pushing tags by hand.
+
+### Releasing a new version
+
+1. Bump both values in `version.properties` (for example `2.1.0` / `20100`).
+2. Commit on `dev`, then merge/push to `main`.
+3. The main workflow builds the signed artifacts and creates
+   `v2.1.0` + GitHub Release.
+4. Never reuse or force-move a published tag. If a release is wrong, publish a
+   new version.
+
+## Release signing
+
+The GitHub Actions secrets are:
+
+- `ANDROID_KEYSTORE_BASE64` — base64 encoding of the JKS file
+- `ANDROID_KEYSTORE_PASSWORD` — keystore password
+- `ANDROID_KEY_ALIAS` — key alias (currently `airo`)
+- `ANDROID_KEY_PASSWORD` — key password
+
+Keep the keystore and passwords out of git. The repository `.gitignore` excludes
+`*.jks`, `*.keystore`, `*.p12`, `*.jks.b64` and `.secrets`.
+
+### Generate a release key
+
+The Airo release key for this repository was generated at
+`~/.config/airo-release/airo-release.jks` (keep a secure backup; losing it
+means future releases cannot update installed APKs). To generate a replacement:
 
 ```bash
-mkdir -p ~/keys/airo && chmod 700 ~/keys/airo
+mkdir -p ~/.config/airo-release && chmod 700 ~/.config/airo-release
 
+PASSWORD="$(python3 -c 'import os, binascii; print(binascii.hexlify(os.urandom(24)).decode())')"
 keytool -genkeypair -v \
-  -keystore ~/keys/airo/airo-release.jks \
+  -keystore ~/.config/airo-release/airo-release.jks \
   -storetype JKS \
   -alias airo \
   -keyalg RSA \
   -keysize 4096 \
-  -validity 10000
+  -validity 10000 \
+  -storepass "$PASSWORD" \
+  -keypass "$PASSWORD" \
+  -dname "CN=Airo, OU=Android, O=Airo, L=Ho Chi Minh City, C=VN"
+
+base64 -w0 ~/.config/airo-release/airo-release.jks \
+  > ~/.config/airo-release/airo-release.jks.b64
 ```
 
-`keytool` prompts for the keystore password and the key password. For JKS they
-can differ; remember both. (A PKCS12 keystore also works with the same
-environment variables, but there the key password must equal the keystore
-password.) The alias above is `airo`; use the alias you chose.
+Store the passwords in a password manager. On macOS use
+`base64 -i file | tr -d '\n' > file.b64`.
 
-Verify the alias and that the passwords work:
+### Set the GitHub secrets
+
+With an authenticated `gh` (or `GH_TOKEN` with repo admin access):
 
 ```bash
-keytool -list -keystore ~/keys/airo/airo-release.jks -alias airo
+gh secret set ANDROID_KEYSTORE_BASE64 --repo tuxy/airo-next \
+  < ~/.config/airo-release/airo-release.jks.b64
+gh secret set ANDROID_KEYSTORE_PASSWORD --repo tuxy/airo-next
+gh secret set ANDROID_KEY_ALIAS --repo tuxy/airo-next
+gh secret set ANDROID_KEY_PASSWORD --repo tuxy/airo-next
 ```
 
-### 2. Base64-encode the keystore
+The workflow fails before building if any of the four secrets is missing. It
+also passes `-PrequireReleaseSigning=true` so a debug-signed build can never be
+published as a release.
+
+## Local release build
 
 ```bash
-base64 -w0 ~/keys/airo/airo-release.jks > ~/keys/airo/airo-release.jks.b64
+export ANDROID_KEYSTORE_BASE64="$(cat ~/.config/airo-release/airo-release.jks.b64)"
+export ANDROID_KEYSTORE_PASSWORD='...'
+export ANDROID_KEY_ALIAS=airo
+export ANDROID_KEY_PASSWORD='...'
+
+./gradlew --no-configuration-cache -PrequireReleaseSigning=true \
+  :app:assembleRelease :app:bundleRelease
 ```
 
-On macOS:
+`--no-configuration-cache` is required for the base64 keystore path because the
+keystore is materialised during configuration at `build/signing/airo-release.keystore`
+(owner-only, ignored by git, deleted by CI after the build). The legacy
+`RELEASE_STORE_FILE` / `RELEASE_STORE_PASSWORD` / `RELEASE_KEY_ALIAS` /
+`RELEASE_KEY_PASSWORD` path is still supported for a keystore file already on
+disk.
 
-```bash
-base64 -i ~/keys/airo/airo-release.jks | tr -d '\n' > ~/keys/airo/airo-release.jks.b64
-```
+Without any signing input, local release builds still fall back to the debug
+key for smoke testing; only the main workflow passes
+`-PrequireReleaseSigning=true`.
 
-Confirm the round trip:
+## Release outputs
 
-```bash
-base64 -d ~/keys/airo/airo-release.jks.b64 > /tmp/airo-check.jks
-cmp ~/keys/airo/airo-release.jks /tmp/airo-check.jks
-rm /tmp/airo-check.jks
-```
+The main workflow stages and uploads:
 
-A single line without trailing whitespace is safest. The Gradle build strips
-whitespace before decoding, so wrapped base64 is accepted too, but do not add
-shell quotes to the secret value.
+- `airo-<version>.apk` — minified, release-signed APK
+- `airo-<version>.aab` — release-signed Android App Bundle
+- `airo-<version>-mapping.txt.gz` — R8 mapping
+- `SHA256SUMS`
 
-### 3. Add GitHub Actions secrets
+It verifies the APK with `apksigner verify --verbose --print-certs` before upload.
+The run's **Actions → Main** page keeps the files as a workflow artifact, and
+the GitHub Release attaches the same set.
 
-In the repository: **Settings → Secrets and variables → Actions → New repository
-secret**, or with the GitHub CLI:
+## Local validation with act
 
-```bash
-gh secret set ANDROID_KEYSTORE_BASE64   < ~/keys/airo/airo-release.jks.b64
-gh secret set ANDROID_KEYSTORE_PASSWORD   # paste the keystore password
-gh secret set ANDROID_KEY_ALIAS           # e.g. airo
-gh secret set ANDROID_KEY_PASSWORD        # paste the key password
-```
-
-Passing the base64 secret through stdin avoids putting it in your shell history.
-`gh secret set` prompts for the three plain values.
-
-The workflow reads exactly these four names:
-
-| Secret | Value |
-| --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | base64 of the JKS file |
-| `ANDROID_KEYSTORE_PASSWORD` | keystore password |
-| `ANDROID_KEY_ALIAS` | key alias inside the keystore |
-| `ANDROID_KEY_PASSWORD` | key password |
-
-Never commit `airo-release.jks`, its base64 export, passwords or `.secrets`.
-`.gitignore` already excludes `*.jks`, `*.keystore`, `*.p12`, `*.jks.b64` and
-`.secrets`. Repository secrets are masked in logs, but fork pull requests do
-not receive them; the release workflow only runs on tags/manual dispatches.
-
-## Local builds
-
-Local release builds work with either the base64 environment variables or the
-older file-path variables:
-
-```bash
-export ANDROID_KEYSTORE_BASE64="$(base64 -w0 ~/keys/airo/airo-release.jks)"
-export ANDROID_KEYSTORE_PASSWORD='…'
-export ANDROID_KEY_ALIAS='airo'
-export ANDROID_KEY_PASSWORD='…'
-
-./gradlew --no-configuration-cache :app:assembleRelease :app:bundleRelease
-```
-
-Or, with a keystore that is already on disk:
-
-```bash
-export RELEASE_STORE_FILE="$HOME/keys/airo/airo-release.jks"
-export RELEASE_STORE_PASSWORD='…'
-export RELEASE_KEY_ALIAS='airo'
-export RELEASE_KEY_PASSWORD='…'
-
-./gradlew :app:assembleRelease
-```
-
-Outputs:
-
-- `app/build/outputs/apk/release/app-release.apk`
-- `app/build/outputs/bundle/release/app-release.aab`
-- `app/build/outputs/mapping/release/mapping.txt`
-
-If no signing variables are present, release builds intentionally fall back to
-the debug key so local smoke tests still work. That APK is **not** distributable.
-Pass `-PrequireReleaseSigning=true` to make an unsigned or partially configured
-release fail instead:
-
-```bash
-./gradlew --no-configuration-cache -PrequireReleaseSigning=true :app:assembleRelease
-```
-
-With the base64 variables, the keystore is decoded during configuration to
-`build/signing/airo-release.keystore` (git-ignored, owner-readable only). Pass
-`--no-configuration-cache` for that path: otherwise a cached configuration can
-skip decoding after `./gradlew clean`. The workflow also deletes the decoded
-file immediately after the build. Delete it yourself after local signing:
-
-```bash
-rm -rf build/signing
-```
-
-Check the signature before shipping:
-
-```bash
-~/Android/Sdk/build-tools/37.0.0/apksigner verify --print-certs \
-  app/build/outputs/apk/release/app-release.apk
-```
-
-The certificate fingerprint should match your release keystore, not
-`CN=Android Debug`.
-
-## Tag and release
-
-1. Bump `versionName` and `versionCode` in `app/build.gradle.kts` (and update
-   `CHANGELOG.md`).
-2. Commit the release state.
-3. Create an annotated tag on **that commit** and push both:
-
-```bash
-git add app/build.gradle.kts CHANGELOG.md
-git commit -m "Release 2.0.1"
-git tag -a v2.0.1 -m "Airo 2.0.1"
-git push origin main
-git push origin v2.0.1
-```
-
-Pushing the tag starts the workflow. Once it is green, the release at
-`https://github.com/<owner>/<repo>/releases/tag/v2.0.1` contains:
-
-| Asset | Description |
-| --- | --- |
-| `airo-2.0.1.apk` | minified, release-signed APK |
-| `airo-2.0.1.aab` | release-signed Android App Bundle |
-| `airo-2.0.1-mapping.txt.gz` | R8 mapping for crash deobfuscation |
-| `SHA256SUMS` | SHA-256 of the three files above |
-
-Verify the downloads:
-
-```bash
-sha256sum -c SHA256SUMS
-```
-
-To rebuild or republish an existing tag without moving it, run the workflow
-manually:
-
-```bash
-gh workflow run release.yml -f version=v2.0.1
-```
-
-or use **Actions → Release → Run workflow**. The tag must already exist. The
-manual run checks out that tag and creates or updates its release, replacing
-assets with the same names. A tag containing `-` (for example
-`v2.1.0-rc.1`) is marked as a prerelease.
-
-Do not move or force-push a tag that has already been published: the release
-assets no longer match the tag contents. Delete the release and tag, bump the
-version, and publish a new tag instead.
-
-## Validating the workflow locally with act
-
-`act` comes from nixpkgs; nothing needs to be installed globally. Docker is
-required for non-dry-run execution.
+`act` comes from nixpkgs; Docker is required for non-dry-run execution.
 
 ```bash
 nix shell nixpkgs#act -c act --version
+nix shell nixpkgs#act nixpkgs#actionlint -c actionlint .github/workflows/*.yml
 nix shell nixpkgs#act -c act -l
-nix shell nixpkgs#act -c act --validate -W .github/workflows/release.yml
-nix shell nixpkgs#actionlint -c actionlint .github/workflows/release.yml
+nix shell nixpkgs#act -c act --validate -W .github/workflows/main.yml
+nix shell nixpkgs#act -c act --validate -W .github/workflows/ci.yml
 ```
 
-Dry-run the manual-dispatch path (validates expressions and the job graph
-without creating containers):
+To dry-run the main workflow locally:
 
 ```bash
 nix shell nixpkgs#act -c act workflow_dispatch \
-  --input version=v2.0.1 \
   --dryrun \
   -P ubuntu-latest=catthehacker/ubuntu:act-latest \
-  -W .github/workflows/release.yml
+  -W .github/workflows/main.yml
 ```
 
-`-P` pins the runner image and avoids `act`'s interactive image picker on a
-fresh machine (the first dry-run also downloads the actions' sources).
+A full local run needs the repository remote, a real `GITHUB_TOKEN` for the
+release API, and the four signing secrets. That would create a real GitHub
+Release, so point it at a scratch repository unless you intend to publish. The
+first actual release is expected to be produced by GitHub Actions after a push
+to `main`, not by a local `act` run.
 
-A real local run with the release secrets kept in an untracked `.secrets` file:
+## What is deliberately not covered
 
-```bash
-umask 077
-cat > .secrets <<'EOF'
-ANDROID_KEYSTORE_BASE64=<single-line base64 from airo-release.jks.b64>
-ANDROID_KEYSTORE_PASSWORD=<keystore password>
-ANDROID_KEY_ALIAS=airo
-ANDROID_KEY_PASSWORD=<key password>
-EOF
-chmod 600 .secrets
-
-nix shell nixpkgs#act -c act workflow_dispatch \
-  --input version=v2.0.1 \
-  --secret-file .secrets \
-  --container-architecture linux/amd64 \
-  -P ubuntu-latest=catthehacker/ubuntu:act-latest \
-  -W .github/workflows/release.yml
-```
-
-Notes and limitations:
-
-- The tag named by `--input version=...` must exist in the repository because
-  the workflow checks out `refs/tags/<tag>`. `act` may substitute the local
-  working copy for `actions/checkout`, so a local run can differ from GitHub
-  here; to exercise the real checkout and the release step you need a GitHub
-  remote (`origin`) and the tag pushed to it.
-- The release step uses `secrets.GITHUB_TOKEN`. `act` does not provide that
-  automatically: pass `--secret GITHUB_TOKEN=<token>` with a token that can write
-  contents if you want a full run. That run will create or update a real GitHub
-  Release on the remote repository, so point it at a scratch repository unless
-  you intend to publish.
-- `act` executes in its own container. The workflow downloads the JDK, Android
-  SDK and Gradle dependencies inside it, so a cold run is large and slow even
-  though a native local build is already warm.
-- `.secrets` is ignored by git; delete it when finished (`rm -f .secrets`).
+- No instrumented device tests in CI yet.
+- No push/PR APK build on `dev`; dev CI is tests + lint only by design.
+- No automatic version bump; the version is explicit in `version.properties`.
+- No Play Store upload.

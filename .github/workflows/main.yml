@@ -1,76 +1,66 @@
-name: Release
+name: Main
 
 on:
   push:
-    tags:
-      - 'v*'
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Tag to build and publish, e.g. v2.0.0 (the tag must already exist)'
-        required: true
-        type: string
 
-# The release action needs to create/update the GitHub Release and upload
-# assets. Everything else gets the default read-only token.
+# The release action needs to create the tag, GitHub Release and assets.
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref_name }}
+  group: main-release
   cancel-in-progress: false
 
 jobs:
   release:
-    name: Build and publish signed release
+    name: Build and publish main
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - name: Resolve release tag
-        id: release
-        shell: bash
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          INPUT_VERSION: ${{ inputs.version }}
-          REF_NAME: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            tag="$INPUT_VERSION"
-          else
-            tag="$REF_NAME"
-          fi
-          tag="${tag#v}"
-          if ! printf '%s\n' "$tag" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'; then
-            echo "::error::Invalid release version '$tag'. Use a tag such as v2.0.0."
-            exit 1
-          fi
-          echo "tag=v$tag" >> "$GITHUB_OUTPUT"
-          echo "version=$tag" >> "$GITHUB_OUTPUT"
-          echo "Building Airo $tag"
-
-      - name: Check out release tag
+      - name: Check out main
         uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ steps.release.outputs.tag }}
+          fetch-depth: 0
           persist-credentials: false
 
-      - name: Verify tag matches app versionName
+      - name: Read version and decide whether to release
+        id: version
         shell: bash
         env:
-          VERSION: ${{ steps.release.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          version_name="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' app/build.gradle.kts | head -n 1)"
-          if [ -z "$version_name" ]; then
-            echo "::error::Could not read versionName from app/build.gradle.kts."
+          version_name="$(sed -n 's/^[[:space:]]*VERSION_NAME[[:space:]]*=[[:space:]]*//p' version.properties | tr -d '\r' | head -n 1)"
+          version_code="$(sed -n 's/^[[:space:]]*VERSION_CODE[[:space:]]*=[[:space:]]*//p' version.properties | tr -d '\r' | head -n 1)"
+          if ! printf '%s\n' "$version_name" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "::error::VERSION_NAME '$version_name' in version.properties is not a proper semver. Update VERSION_NAME or revert this change."
             exit 1
           fi
-          if [ "$version_name" != "$VERSION" ]; then
-            echo "::error::Tag v$VERSION does not match app/build.gradle.kts versionName $version_name. Bump versionName and versionCode, commit, then tag that commit."
+          if ! printf '%s\n' "$version_code" | grep -Eq '^[0-9]+$' || [ "$version_code" -le 0 ]; then
+            echo "::error::VERSION_CODE '$version_code' in version.properties must be a positive integer."
             exit 1
           fi
-          echo "Tag v$VERSION matches versionName $version_name."
+          tag="v$version_name"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            release="false"
+            reason="GitHub Release $tag already exists; rebuilding without overwriting it. Bump version.properties to release again."
+          elif gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "::error::Tag $tag exists but GitHub Release $tag does not. Refusing to publish a release against a tag of unknown origin; bump version.properties or delete the stale tag."
+            exit 1
+          else
+            release="true"
+            reason="GitHub Release $tag does not exist; this main build will publish it."
+          fi
+          {
+            echo "version_name=$version_name"
+            echo "version_code=$version_code"
+            echo "tag=$tag"
+            echo "release=$release"
+          } >> "$GITHUB_OUTPUT"
+          echo "$reason"
+          echo "::notice title=Release decision::$reason"
 
       - name: Check release signing secrets
         shell: bash
@@ -84,9 +74,7 @@ jobs:
           missing=()
           for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
             value="$(printenv "$name" || true)"
-            if [ -z "$value" ]; then
-              missing+=("$name")
-            fi
+            if [ -z "$value" ]; then missing+=("$name"); fi
           done
           if [ "${#missing[@]}" -ne 0 ]; then
             echo "::error::Missing release signing secret(s): ${missing[*]}. Configure them under Settings > Secrets and variables > Actions; see docs/RELEASING.md."
@@ -107,7 +95,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Run unit tests and lint
+      - name: Run tests and lint
         shell: bash
         run: ./gradlew --no-daemon --console=plain :app:testDebugUnitTest :app:lintDebug
 
@@ -131,11 +119,15 @@ jobs:
         run: |
           set -euo pipefail
           apk="app/build/outputs/apk/release/app-release.apk"
-          if ! command -v apksigner >/dev/null 2>&1; then
-            echo "::error::apksigner is not available on PATH after the Android SDK setup."
+          apksigner="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/37.0.0/apksigner"
+          if [ ! -x "$apksigner" ]; then
+            apksigner="$(command -v apksigner || true)"
+          fi
+          if [ -z "$apksigner" ] || [ ! -x "$apksigner" ]; then
+            echo "::error::apksigner is not available in the Android SDK build-tools or on PATH."
             exit 1
           fi
-          apksigner verify --verbose --print-certs "$apk"
+          "$apksigner" verify --verbose --print-certs "$apk"
 
       - name: Delete decoded keystore
         if: always()
@@ -145,7 +137,7 @@ jobs:
       - name: Stage release artifacts
         shell: bash
         env:
-          VERSION: ${{ steps.release.outputs.version }}
+          VERSION: ${{ steps.version.outputs.version_name }}
         run: |
           set -euo pipefail
           out="build/release-artifacts"
@@ -163,30 +155,29 @@ jobs:
           cp "$apk" "$out/airo-$VERSION.apk"
           cp "$aab" "$out/airo-$VERSION.aab"
           gzip -n -c "$mapping" > "$out/airo-$VERSION-mapping.txt.gz"
-          (
-            cd "$out"
-            sha256sum "airo-$VERSION.apk" "airo-$VERSION.aab" "airo-$VERSION-mapping.txt.gz" > SHA256SUMS
-          )
+          (cd "$out" && sha256sum "airo-$VERSION.apk" "airo-$VERSION.aab" "airo-$VERSION-mapping.txt.gz" > SHA256SUMS)
           ls -lh "$out"
 
-      - name: Upload artifacts to the workflow run
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: airo-${{ steps.release.outputs.version }}-release
+          name: airo-${{ steps.version.outputs.version_name }}-main
           path: build/release-artifacts/*
           if-no-files-found: error
           retention-days: 30
 
-      - name: Create GitHub Release
+      - name: Publish GitHub Release
+        if: steps.version.outputs.release == 'true'
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ steps.release.outputs.tag }}
-          name: Airo ${{ steps.release.outputs.version }}
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Airo ${{ steps.version.outputs.version_name }}
           generate_release_notes: true
-          prerelease: ${{ contains(steps.release.outputs.version, '-') }}
+          prerelease: ${{ contains(steps.version.outputs.version_name, '-') }}
           fail_on_unmatched_files: true
           files: |
-            build/release-artifacts/airo-${{ steps.release.outputs.version }}.apk
-            build/release-artifacts/airo-${{ steps.release.outputs.version }}.aab
-            build/release-artifacts/airo-${{ steps.release.outputs.version }}-mapping.txt.gz
+            build/release-artifacts/airo-${{ steps.version.outputs.version_name }}.apk
+            build/release-artifacts/airo-${{ steps.version.outputs.version_name }}.aab
+            build/release-artifacts/airo-${{ steps.version.outputs.version_name }}-mapping.txt.gz
             build/release-artifacts/SHA256SUMS

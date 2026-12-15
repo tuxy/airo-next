@@ -1,6 +1,10 @@
 # Airo 2.0.0 builds
 
-Both APKs are built from the source in this directory.
+These are local development builds. Official GitHub Releases are built and
+signed by `.github/workflows/main.yml` using the release JKS; they use the
+version in [`../version.properties`](../version.properties) and are published on
+the repository's Releases page. Both APKs here are built from the source in this
+directory.
 
 | File | Package | Notes |
 |---|---|---|
@@ -15,7 +19,9 @@ adb install -r airo-2.0.0-release-debugkey.apk
 
 The release build is the one that can replace an existing Airo 1 install and
 import its old `flight_database` through Settings → Data & privacy. A real
-release should be re-signed with your own keystore (see README build section).
+release should be signed with the project release keystore (see
+[`../docs/RELEASING.md`](../docs/RELEASING.md)); the signed artifacts are produced
+by the `main` branch workflow, not by these local files.
 
 The release APK is signed with:
 

@@ -1,4 +1,5 @@
 import java.util.Base64
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -21,6 +22,20 @@ val legacyKeyPassword = providers.environmentVariable("RELEASE_KEY_PASSWORD").or
 val useBase64Keystore = !androidKeystoreBase64.isNullOrBlank()
 val useLegacyKeystore = !useBase64Keystore && !legacyStoreFile.isNullOrBlank()
 
+// Versioning has one source of truth at the repository root. The main-branch
+// release workflow reads the same file, so local builds, CI and GitHub
+// Releases cannot disagree about the version.
+val versionProperties = Properties()
+rootProject.file("version.properties").inputStream().use(versionProperties::load)
+val appVersionName = versionProperties.getProperty("VERSION_NAME")?.trim()
+    ?: error("version.properties is missing VERSION_NAME")
+val appVersionCode = versionProperties.getProperty("VERSION_CODE")?.trim()?.toIntOrNull()
+    ?: error("version.properties is missing a numeric VERSION_CODE")
+require(appVersionName.matches(Regex("^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"))) {
+    "VERSION_NAME must be a semver such as 2.1.0 or 2.1.0-rc.1"
+}
+require(appVersionCode > 0) { "VERSION_CODE must be positive" }
+
 android {
     namespace = "com.tuxy.airo"
     compileSdk = 37
@@ -29,8 +44,8 @@ android {
         applicationId = "com.tuxy.airo"
         minSdk = 26
         targetSdk = 36
-        versionCode = 20000
-        versionName = "2.0.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -40,7 +55,11 @@ android {
             "DEFAULT_API_BASE_URL",
             "\"https://airoapi.tuxy.stream/\"",
         )
-        buildConfigField("String", "USER_AGENT", "\"Airo/2.0 (FOSS; +https://github.com/tuxy/airo)\"")
+        buildConfigField(
+            "String",
+            "USER_AGENT",
+            "\"Airo/$appVersionName (FOSS; +https://github.com/tuxy/airo-next)\"",
+        )
 
 
     }

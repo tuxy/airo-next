@@ -5,9 +5,9 @@ weather, boarding passes and a flight journal in one calm, native Material 3
 Expressive interface.**
 
 This repository is a from-scratch rewrite of [Airo](https://github.com/tuxy/airo).
-It keeps every feature of the original app, replaces the plumbing with a testable
-Kotlin/Compose architecture, and adds a small set of genuinely useful, FOSS-only
-capabilities.
+It lives at [tuxy/airo-next](https://github.com/tuxy/airo-next), keeps every
+feature of the original app, replaces the plumbing with a testable Kotlin/Compose
+architecture, and adds a small set of genuinely useful, FOSS-only capabilities.
 
 <p align="center">
   <img src="docs/screenshots/phone-home.png" width="260" alt="Phone home" />
@@ -138,6 +138,22 @@ is convenient for testing but **not** suitable for distribution. See
 [docs/RELEASING.md](docs/RELEASING.md) for generating the JKS, encoding it, and
 GitHub release automation.
 
+Versioning lives in [`version.properties`](version.properties) only:
+
+```properties
+VERSION_NAME=2.0.0
+VERSION_CODE=20000
+```
+
+- `dev` is the working branch. Pushes and pull requests run the standard CI
+  (`testDebugUnitTest` + `lintDebug`); there are no release builds on `dev`.
+- `main` is the release branch. Every push rebuilds the signed APK/AAB and
+  publishes a GitHub Release when `v<VERSION_NAME>` has not been released yet.
+  Bump both values in `version.properties` to publish another release.
+- Stale or existing release versions are rebuilt as workflow artifacts but are
+  not overwritten. See [docs/RELEASING.md](docs/RELEASING.md) for secrets,
+  signing, and the full release rules.
+
 Run the unit tests:
 
 ```bash
@@ -224,8 +240,9 @@ for the full dependency and data-source list.
 
 ## Verification
 
-- 31 JVM unit tests: time/zone parsing, phases, progress, BCBP parsing, carbon bands, legacy
-  change grouping, stats, CO₂e, jet lag, refresh cadence, JSON backup round-trip.
+- 48 JVM unit tests: time/zone parsing, phases, progress, BCBP parsing, carbon bands, legacy
+  change grouping, stats, CO₂e, jet lag, refresh cadence, JSON backup round-trip,
+  and the foldable hinge/crease directive check.
 - `lintDebug` passes with zero errors.
 - `assembleDebug` and `assembleRelease` (R8 + resource shrinking), including a
   release launch and add-flight test to catch reflection regressions.

@@ -830,7 +830,7 @@ fun SettingsScreen(
                                         context.startActivity(
                                             Intent(
                                                 Intent.ACTION_VIEW,
-                                                "https://github.com/tuxy/airo".toUri(),
+                                                "https://github.com/tuxy/airo-next".toUri(),
                                             ),
                                         )
                                     }
@@ -842,7 +842,7 @@ fun SettingsScreen(
                                         context.startActivity(
                                             Intent(
                                                 Intent.ACTION_VIEW,
-                                                "https://github.com/tuxy/airo/blob/main/LICENSE".toUri(),
+                                                "https://github.com/tuxy/airo-next/blob/main/LICENSE".toUri(),
                                             ),
                                         )
                                     }
