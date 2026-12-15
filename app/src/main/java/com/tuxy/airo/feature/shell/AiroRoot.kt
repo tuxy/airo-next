@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -51,7 +52,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.AnimatedPane
+import androidx.compose.material3.adaptive.layout.HingePolicy
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
@@ -394,61 +398,83 @@ private fun AiroNavigationRail(
     expanded: Boolean,
     onAdd: (() -> Unit)? = null,
 ) {
-    NavigationRail(
-        modifier = Modifier.fillMaxHeight(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        header = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                com.tuxy.airo.ui.components.AiroLogo(
-                    modifier = Modifier.padding(vertical = 12.dp),
-                    size = 48.dp,
-                )
-                AnimatedVisibility(
-                    visible = onAdd != null,
-                    enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.82f),
-                    exit = fadeOut(tween(90)) + scaleOut(targetScale = 0.82f),
-                    modifier = Modifier.padding(bottom = 10.dp),
-                ) {
-                    FloatingActionButton(
-                        onClick = { onAdd?.invoke() },
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    Box(
+        modifier = Modifier
+            .fillMaxHeight()
+            .width(80.dp),
+    ) {
+        NavigationRail(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                RootTab.entries.forEachIndexed { index, item ->
+                    NavigationRailItem(
+                        selected = selected == index,
+                        onClick = { onSelect(index) },
+                        icon = {
+                            Icon(
+                                when (item) {
+                                    RootTab.Flights -> Icons.Filled.FlightTakeoff
+                                    RootTab.Journey -> Icons.Filled.Public
+                                    RootTab.Wallet -> Icons.Filled.AccountBalanceWallet
+                                    RootTab.Settings -> Icons.Filled.Settings
+                                },
+                                contentDescription = null,
+                            )
+                        },
+                        label = if (expanded) {
+                            { Text(stringResource(item.labelRes)) }
+                        } else {
+                            null
+                        },
+                        colors = NavigationRailItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
+                    )
+                }
+            }
+        }
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            com.tuxy.airo.ui.components.AiroLogo(
+                modifier = Modifier.padding(vertical = 8.dp),
+                size = 48.dp,
+            )
+            Box(
+                modifier = Modifier
+                    .height(66.dp)
+                    .padding(bottom = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    AnimatedVisibility(
+                        visible = onAdd != null,
+                        enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.82f),
+                        exit = fadeOut(tween(90)) + scaleOut(targetScale = 0.82f),
                     ) {
-                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add))
+                        FloatingActionButton(
+                            onClick = { onAdd?.invoke() },
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add))
+                        }
                     }
                 }
             }
-        },
-    ) {
-        Spacer(Modifier.size(8.dp))
-        RootTab.entries.forEachIndexed { index, item ->
-            NavigationRailItem(
-                selected = selected == index,
-                onClick = { onSelect(index) },
-                icon = {
-                    Icon(
-                        when (item) {
-                            RootTab.Flights -> Icons.Filled.FlightTakeoff
-                            RootTab.Journey -> Icons.Filled.Public
-                            RootTab.Wallet -> Icons.Filled.AccountBalanceWallet
-                            RootTab.Settings -> Icons.Filled.Settings
-                        },
-                        contentDescription = null,
-                    )
-                },
-                label = if (expanded) {
-                    { Text(stringResource(item.labelRes)) }
-                } else {
-                    null
-                },
-                colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                ),
-            )
         }
     }
 }
@@ -506,7 +532,16 @@ private fun FlightsTab(
     }
     var ticketFlightId by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    val navigator = rememberListDetailPaneScaffoldNavigator<Long>()
+    // Use the high-level window posture API so panes split around a foldable
+    // hinge/crease (including flat, non-separating creases), not just around
+    // the center of the app's content area.
+    val adaptiveInfo = currentWindowAdaptiveInfo()
+    val hingeDirective = remember(adaptiveInfo) {
+        calculatePaneScaffoldDirective(adaptiveInfo, HingePolicy.AlwaysAvoid)
+    }
+    val navigator = rememberListDetailPaneScaffoldNavigator<Long>(
+        scaffoldDirective = hingeDirective,
+    )
     LaunchedEffect(initialFlightId, deepLinkNonce) {
         val target = initialFlightId ?: return@LaunchedEffect
         if (target > 0 && navigator.currentDestination?.contentKey != target) {

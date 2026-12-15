@@ -15,3 +15,10 @@ local.properties
 /dist/*.apk
 /dist/*.gz
 /dist/mapping.txt
+
+# Release signing material — never commit keystores, exports, or act secrets
+*.jks
+*.keystore
+*.p12
+*.jks.b64
+/.secrets

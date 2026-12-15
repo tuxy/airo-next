@@ -123,16 +123,20 @@ cp local.properties.example local.properties   # set sdk.dir
 # APK: app/build/outputs/apk/debug/app-debug.apk
 ```
 
-For a minified release APK, provide the usual `RELEASE_STORE_FILE`,
-`RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`
-environment variables:
+For a minified, signed release APK, provide a base64-encoded keystore through
+`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and
+`ANDROID_KEY_PASSWORD` (or the legacy `RELEASE_STORE_FILE`,
+`RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` file
+path variables):
 
 ```bash
-./gradlew :app:assembleRelease
+./gradlew --no-configuration-cache :app:assembleRelease
 ```
 
 Without a release keystore the release build falls back to the debug key, which
-is convenient for testing but **not** suitable for distribution.
+is convenient for testing but **not** suitable for distribution. See
+[docs/RELEASING.md](docs/RELEASING.md) for generating the JKS, encoding it, and
+GitHub release automation.
 
 Run the unit tests:
 

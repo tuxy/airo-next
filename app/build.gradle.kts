@@ -1,8 +1,25 @@
+import java.util.Base64
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
+
+// Release signing inputs. The release workflow provides these from GitHub
+// Actions secrets; local release builds can set the same variables in the
+// shell. The legacy RELEASE_STORE_* variables remain supported for a keystore
+// file that already exists on disk. No signing material is committed.
+val androidKeystoreBase64 = providers.environmentVariable("ANDROID_KEYSTORE_BASE64").orNull
+val androidKeystorePassword = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD").orNull
+val androidKeyAlias = providers.environmentVariable("ANDROID_KEY_ALIAS").orNull
+val androidKeyPassword = providers.environmentVariable("ANDROID_KEY_PASSWORD").orNull
+val legacyStoreFile = providers.environmentVariable("RELEASE_STORE_FILE").orNull
+val legacyStorePassword = providers.environmentVariable("RELEASE_STORE_PASSWORD").orNull
+val legacyKeyAlias = providers.environmentVariable("RELEASE_KEY_ALIAS").orNull
+val legacyKeyPassword = providers.environmentVariable("RELEASE_KEY_PASSWORD").orNull
+val useBase64Keystore = !androidKeystoreBase64.isNullOrBlank()
+val useLegacyKeystore = !useBase64Keystore && !legacyStoreFile.isNullOrBlank()
 
 android {
     namespace = "com.tuxy.airo"
@@ -30,13 +47,82 @@ android {
 
     signingConfigs {
         create("release") {
-            val storePath = providers.environmentVariable("RELEASE_STORE_FILE").orNull
-            if (!storePath.isNullOrBlank()) {
-                storeFile = rootProject.file(storePath)
-                storePassword = providers.environmentVariable("RELEASE_STORE_PASSWORD").orNull
-                keyAlias = providers.environmentVariable("RELEASE_KEY_ALIAS").orNull
-                keyPassword = providers.environmentVariable("RELEASE_KEY_PASSWORD").orNull
+            if (useBase64Keystore) {
+                // Materialize the secret keystore inside the ignored build
+                // directory. The configuration cache must be disabled for this
+                // path so the file is recreated after `clean` (the release
+                // workflow and docs/RELEASING.md pass --no-configuration-cache).
+                val keystoreFile = rootProject.layout.buildDirectory
+                    .file("signing/airo-release.keystore")
+                    .get()
+                    .asFile
+                keystoreFile.parentFile.mkdirs()
+                val keystoreBytes = try {
+                    // Tolerate wrapped base64 but reject other garbage.
+                    Base64.getDecoder().decode(
+                        androidKeystoreBase64!!.filterNot { it.isWhitespace() },
+                    )
+                } catch (error: IllegalArgumentException) {
+                    throw GradleException(
+                        "ANDROID_KEYSTORE_BASE64 is not valid base64: ${error.message}",
+                        error,
+                    )
+                }
+                keystoreFile.writeBytes(keystoreBytes)
+                // The decoded keystore is a secret; make it owner-only.
+                keystoreFile.setReadable(false, false)
+                keystoreFile.setReadable(true, true)
+                keystoreFile.setWritable(false, false)
+                keystoreFile.setWritable(true, true)
+                storeFile = keystoreFile
+                storePassword = androidKeystorePassword
+                keyAlias = androidKeyAlias
+                keyPassword = androidKeyPassword
+            } else if (useLegacyKeystore) {
+                storeFile = rootProject.file(requireNotNull(legacyStoreFile))
+                storePassword = legacyStorePassword
+                keyAlias = legacyKeyAlias
+                keyPassword = legacyKeyPassword
             }
+        }
+    }
+
+    // Without this flag a local release build falls back to the debug key.
+    // The release workflow passes the flag so an unsigned/partially configured
+    // build fails instead of publishing a debug-signed artifact.
+    val requireReleaseSigning = providers.gradleProperty("requireReleaseSigning")
+        .map(String::toBoolean)
+        .getOrElse(false)
+    if (requireReleaseSigning) {
+        val releaseSigning = signingConfigs.getByName("release")
+        val missing = buildList {
+            when {
+                useBase64Keystore -> {
+                    if (androidKeystorePassword.isNullOrBlank()) add("ANDROID_KEYSTORE_PASSWORD")
+                    if (androidKeyAlias.isNullOrBlank()) add("ANDROID_KEY_ALIAS")
+                    if (androidKeyPassword.isNullOrBlank()) add("ANDROID_KEY_PASSWORD")
+                }
+                useLegacyKeystore -> {
+                    if (legacyStorePassword.isNullOrBlank()) add("RELEASE_STORE_PASSWORD")
+                    if (legacyKeyAlias.isNullOrBlank()) add("RELEASE_KEY_ALIAS")
+                    if (legacyKeyPassword.isNullOrBlank()) add("RELEASE_KEY_PASSWORD")
+                }
+                else -> addAll(
+                    listOf(
+                        "ANDROID_KEYSTORE_BASE64",
+                        "ANDROID_KEYSTORE_PASSWORD",
+                        "ANDROID_KEY_ALIAS",
+                        "ANDROID_KEY_PASSWORD",
+                    ),
+                )
+            }
+        }
+        if (releaseSigning.storeFile == null || missing.isNotEmpty()) {
+            val detail = if (missing.isEmpty()) "" else " Missing: ${missing.joinToString()}. "
+            throw GradleException(
+                "Release signing was required (-PrequireReleaseSigning=true) but is not " +
+                    "fully configured.$detail See docs/RELEASING.md.",
+            )
         }
     }
 
