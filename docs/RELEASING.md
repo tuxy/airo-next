@@ -5,7 +5,7 @@ Airo has two branch roles:
 | Branch | Trigger | What runs |
 |---|---|---|
 | `dev` | push to `dev`, pull requests to `dev`/`main` | Standard CI: unit tests and lint only. No release build, no signing, no publishing. |
-| `main` | every push to `main` | Tests/lint, signed release APK + AAB build, artifact upload, and a GitHub Release when the version has not been released yet. |
+| `main` | every push to `main` | Tests/lint, signed release APK build, artifact upload, and a GitHub Release when the version has not been released yet. |
 
 The workflows are:
 
@@ -34,7 +34,7 @@ VERSION_CODE=20000
 
 ### Main-branch release semantics
 
-Every push to `main` rebuilds the signed release APK/AAB. It publishes a GitHub
+Every push to `main` rebuilds the signed release APK. It publishes a GitHub
 Release only when the release **does not already exist**:
 
 1. Read `VERSION_NAME` / `VERSION_CODE`.
@@ -65,7 +65,7 @@ does not require pushing tags by hand.
 
 | Version | Published | Signing certificate SHA-256 | Notes |
 | --- | --- | --- | --- |
-| `2.0.0` | 2026-12-15 | `32:EC:3F:AC:AA:78:D5:83:3E:E4:33:30:74:68:E7:DA:6F:B3:49:30:5F:EB:FD:F2:5A:54:8A:1F:D4:D8:65:AD` | First GitHub Actions release from `main`; APK/AAB/mapping/checksums attached. |
+| `2.0.0` | 2026-12-15 | `32:EC:3F:AC:AA:78:D5:83:3E:E4:33:30:74:68:E7:DA:6F:B3:49:30:5F:EB:FD:F2:5A:54:8A:1F:D4:D8:65:AD` | First GitHub Actions release from `main`; APK and checksums attached; release title is the version number. |
 
 Verify a downloaded release APK against the key fingerprint:
 
@@ -157,9 +157,11 @@ key for smoke testing; only the main workflow passes
 The main workflow stages and uploads:
 
 - `airo-<version>.apk` — minified, release-signed APK
-- `airo-<version>.aab` — release-signed Android App Bundle
-- `airo-<version>-mapping.txt.gz` — R8 mapping
 - `SHA256SUMS`
+
+The GitHub Release title is just the version number (for example `2.0.0`),
+and the tag is `v2.0.0`. AAB and R8 mapping files are intentionally not
+published as release assets.
 
 It verifies the APK with `apksigner verify --verbose --print-certs` before upload.
 The run's **Actions → Main** page keeps the files as a workflow artifact, and

@@ -1687,7 +1687,7 @@ args enable dynamic agent loading.
   Android platform/build-tools 37, runs `:app:testDebugUnitTest` +
   `:app:lintDebug`, builds signed `:app:assembleRelease :app:bundleRelease` with
   `--no-configuration-cache -PrequireReleaseSigning=true`, verifies the APK with
-  `apksigner verify --print-certs`, stages APK/AAB/mapping/`SHA256SUMS`, uploads
+  `apksigner verify --print-certs`, stages APK + `SHA256SUMS`, uploads
   the files to the run, and creates a GitHub Release when `v<VERSION_NAME>` does
   not exist. If the release exists, the build still runs but the release is not
   overwritten. A tag without a release fails the run. The release action creates
@@ -1750,14 +1750,13 @@ args enable dynamic agent loading.
 
 ### 16.3 Remaining CI/release expectations
 
-The branch workflow now covers dev CI, main rebuilds, signed APK/AAB, mapping,
-SHA and GitHub Release creation. Remaining work:
+The branch workflow now covers dev CI, main rebuilds, signed APK, checksums and
+GitHub Release creation (release title is the version number). Remaining work:
 
 1. Add an **dev APK build artifact** if desired; dev CI currently intentionally
    runs tests + lint only.
 2. Add an explicit **certificate fingerprint assertion** to the release
-   workflow (it already calls `apksigner verify --print-certs`), and decide
-   whether to verify the AAB path as well.
+   workflow (it already calls `apksigner verify --print-certs`).
 3. Version bumps are explicit in `version.properties`; update `CHANGELOG.md` and
    `dist/`/`dist/README.md` when publishing. Never move an already-published tag.
 4. Preserve the privacy/security checks (no cleartext, no analytics/Play

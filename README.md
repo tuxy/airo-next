@@ -148,7 +148,7 @@ VERSION_CODE=20000
 
 - `dev` is the working branch. Pushes and pull requests run the standard CI
   (`testDebugUnitTest` + `lintDebug`); there are no release builds on `dev`.
-- `main` is the release branch. Every push rebuilds the signed APK/AAB and
+- `main` is the release branch. Every push rebuilds the signed APK and
   publishes a GitHub Release when `v<VERSION_NAME>` has not been released yet.
   Bump both values in `version.properties` to publish another release.
 - Stale or existing release versions are rebuilt as workflow artifacts but are

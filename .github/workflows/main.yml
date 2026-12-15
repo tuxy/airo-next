@@ -99,7 +99,7 @@ jobs:
         shell: bash
         run: ./gradlew --no-daemon --console=plain :app:testDebugUnitTest :app:lintDebug
 
-      - name: Build signed release APK and AAB
+      - name: Build signed release APK
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -112,7 +112,7 @@ jobs:
           # the configuration cache out of this step.
           ./gradlew --no-daemon --console=plain --no-configuration-cache \
             -PrequireReleaseSigning=true \
-            :app:assembleRelease :app:bundleRelease
+            :app:assembleRelease
 
       - name: Verify signed APK
         shell: bash
@@ -144,18 +144,12 @@ jobs:
           rm -rf "$out"
           mkdir -p "$out"
           apk="app/build/outputs/apk/release/app-release.apk"
-          aab="app/build/outputs/bundle/release/app-release.aab"
-          mapping="app/build/outputs/mapping/release/mapping.txt"
-          for file in "$apk" "$aab" "$mapping"; do
-            if [ ! -f "$file" ]; then
-              echo "::error::Expected build output is missing: $file"
-              exit 1
-            fi
-          done
+          if [ ! -f "$apk" ]; then
+            echo "::error::Expected build output is missing: $apk"
+            exit 1
+          fi
           cp "$apk" "$out/airo-$VERSION.apk"
-          cp "$aab" "$out/airo-$VERSION.aab"
-          gzip -n -c "$mapping" > "$out/airo-$VERSION-mapping.txt.gz"
-          (cd "$out" && sha256sum "airo-$VERSION.apk" "airo-$VERSION.aab" "airo-$VERSION-mapping.txt.gz" > SHA256SUMS)
+          (cd "$out" && sha256sum "airo-$VERSION.apk" > SHA256SUMS)
           ls -lh "$out"
 
       - name: Upload build artifacts
@@ -172,12 +166,10 @@ jobs:
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: Airo ${{ steps.version.outputs.version_name }}
+          name: ${{ steps.version.outputs.version_name }}
           generate_release_notes: true
           prerelease: ${{ contains(steps.version.outputs.version_name, '-') }}
           fail_on_unmatched_files: true
           files: |
             build/release-artifacts/airo-${{ steps.version.outputs.version_name }}.apk
-            build/release-artifacts/airo-${{ steps.version.outputs.version_name }}.aab
-            build/release-artifacts/airo-${{ steps.version.outputs.version_name }}-mapping.txt.gz
             build/release-artifacts/SHA256SUMS
