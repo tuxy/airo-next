@@ -104,7 +104,7 @@ import com.tuxy.airo.feature.wallet.WalletScreen
 import com.tuxy.airo.feature.wallet.WalletViewModel
 import com.tuxy.airo.feature.stats.StatsScreen
 import com.tuxy.airo.feature.stats.StatsViewModel
-import com.tuxy.airo.feature.ticket.TicketDialog
+import com.tuxy.airo.feature.ticket.TicketScreen
 import com.tuxy.airo.ui.components.EmptyState
 import com.tuxy.airo.ui.theme.AiroTheme
 import kotlinx.coroutines.delay
@@ -658,10 +658,23 @@ private fun FlightsTab(
                                         scope.launch { navigator.navigateBack() }
                                     }
                                 },
-                                onShowTicket = { flight?.let { ticketFlightId = it.id } },
+                                onShowTicket = {
+                                    flight?.let { selected ->
+                                        ticketFlightId = selected.id
+                                        boardRoute = null
+                                        aircraftFlight = null
+                                        scope.launch {
+                                            navigator.navigateTo(
+                                                ListDetailPaneScaffoldRole.Extra,
+                                                navigator.currentDestination?.contentKey ?: 0L,
+                                            )
+                                        }
+                                    }
+                                },
                                 onOpenBoard = { origin, destination ->
                                     boardRoute = origin to destination
                                     aircraftFlight = null
+                                    ticketFlightId = null
                                     scope.launch {
                                         navigator.navigateTo(
                                             ListDetailPaneScaffoldRole.Extra,
@@ -672,6 +685,7 @@ private fun FlightsTab(
                                 onOpenAircraft = {
                                     aircraftFlight = it
                                     boardRoute = null
+                                    ticketFlightId = null
                                     scope.launch {
                                         navigator.navigateTo(
                                             ListDetailPaneScaffoldRole.Extra,
@@ -713,11 +727,37 @@ private fun FlightsTab(
                         onDispose {
                             boardRoute = null
                             aircraftFlight = null
+                            ticketFlightId = null
                         }
                     }
                     val route = boardRoute
                     val aircraft = aircraftFlight?.aircraft
+                    val ticketFlight = flights.firstOrNull { it.id == ticketFlightId }
                     when {
+                        ticketFlight != null -> TicketScreen(
+                            flight = ticketFlight,
+                            settings = settings,
+                            onSave = { raw, format ->
+                                scope.launch {
+                                    container.repository.updateTicket(ticketFlight.id, raw, format)
+                                }
+                            },
+                            onRemove = {
+                                scope.launch {
+                                    container.repository.updateTicket(
+                                        ticketFlight.id,
+                                        "",
+                                        com.tuxy.airo.core.model.BarcodeFormat.Unknown,
+                                    )
+                                }
+                            },
+                            onDismiss = {
+                                scope.launch {
+                                    navigator.navigateBack()
+                                    ticketFlightId = null
+                                }
+                            },
+                        )
                         route != null -> FlightBoardScreen(
                             container = container,
                             initialCode = route.first,
@@ -770,28 +810,6 @@ private fun FlightsTab(
         )
     }
 
-    val ticketFlight = flights.firstOrNull { it.id == ticketFlightId }
-    if (ticketFlight != null) {
-        TicketDialog(
-            flight = ticketFlight,
-            settings = settings,
-            onSave = { raw, format ->
-                scope.launch {
-                    container.repository.updateTicket(ticketFlight.id, raw, format)
-                }
-            },
-            onRemove = {
-                scope.launch {
-                    container.repository.updateTicket(
-                        ticketFlight.id,
-                        "",
-                        com.tuxy.airo.core.model.BarcodeFormat.Unknown,
-                    )
-                }
-            },
-            onDismiss = { ticketFlightId = null },
-        )
-    }
 }
 
 @Composable

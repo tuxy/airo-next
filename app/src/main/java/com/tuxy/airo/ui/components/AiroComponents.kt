@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -322,6 +323,7 @@ fun SegmentedTabs(
         ) {
             options.forEachIndexed { index, label ->
                 val selected = index == selectedIndex
+                val interactionSource = remember { MutableInteractionSource() }
                 val content = if (selected) {
                     MaterialTheme.colorScheme.onSurface
                 } else {
@@ -332,7 +334,10 @@ fun SegmentedTabs(
                         .weight(1f)
                         .height(38.dp)
                         .clip(CircleShape)
-                        .clickable { onSelect(index) },
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                        ) { onSelect(index) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(

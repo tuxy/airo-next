@@ -59,8 +59,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.tuxy.airo.R
-import com.tuxy.airo.core.model.TravelStats
 import com.tuxy.airo.core.time.AiroTime
+import com.tuxy.airo.core.model.TravelStats
 
 /** The wide, ticket-cornered cards in the bento. */
 private val SpotlightShape = RoundedCornerShape(
@@ -181,26 +181,7 @@ internal fun JourneyNumbersSection(stats: TravelStats, modifier: Modifier = Modi
             ),
         ),
         NumberCardSpec(
-            key = "co2_per_flight",
-            icon = Icons.Outlined.Cloud,
-            value = stringResource(R.string.co2_kg_value, formatNumber(stats.co2PerFlightKg)),
-            label = stringResource(R.string.stats_co2_per_flight),
-            container = scheme.tertiary,
-            contentColor = scheme.onTertiary,
-            shape = MaterialTheme.shapes.large,
-            details = listOf(
-                NumberCardDetail(
-                    label = stringResource(R.string.carbon_total),
-                    value = stringResource(R.string.co2_kg_value, formatNumber(stats.co2Kg)),
-                ),
-                NumberCardDetail(
-                    label = stringResource(R.string.stats_chart_flights),
-                    value = flightsValue,
-                ),
-            ),
-        ),
-        NumberCardSpec(
-            key = "co2_total",
+            key = "co2",
             icon = Icons.Outlined.Cloud,
             value = stringResource(R.string.co2_kg_value, formatNumber(stats.co2Kg)),
             label = stringResource(R.string.carbon_total),
@@ -218,6 +199,29 @@ internal fun JourneyNumbersSection(stats: TravelStats, modifier: Modifier = Modi
                 NumberCardDetail(
                     label = stringResource(R.string.stats_chart_flights),
                     value = flightsValue,
+                ),
+            ),
+        ),
+        NumberCardSpec(
+            key = "longest_flight",
+            icon = Icons.Outlined.Route,
+            value = stats.longestFlight?.label ?: "—",
+            label = stringResource(R.string.stats_longest_flight),
+            container = scheme.tertiaryContainer,
+            contentColor = scheme.onTertiaryContainer,
+            shape = MaterialTheme.shapes.large,
+            details = listOf(
+                NumberCardDetail(
+                    label = stringResource(R.string.distance_flown),
+                    value = stats.longestFlight?.let {
+                        stringResource(R.string.km, formatNumber(it.distanceKm))
+                    } ?: "—",
+                ),
+                NumberCardDetail(
+                    label = stringResource(R.string.time_in_air),
+                    value = stats.longestFlight?.let {
+                        AiroTime.formatDuration(it.duration)
+                    } ?: "—",
                 ),
             ),
         ),

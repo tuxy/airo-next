@@ -980,15 +980,6 @@ fun AircraftPanel(
                                 Text(stringResource(R.string.photo_source))
                             }
                         }
-                        OutlinedButton(
-                            onClick = {
-                                openCustomTab(context, seatMapUrl(aircraft.model))
-                            },
-                        ) {
-                            Icon(Icons.Filled.Flight, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.seat_map))
-                        }
                     }
                 }
             }
@@ -1000,16 +991,6 @@ private fun cleanHtml(value: String): String {
     return HtmlCompat.fromHtml(value, HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim()
 }
 
-private fun seatMapUrl(model: String): String {
-    val slug = model.lowercase()
-        .replace(Regex("[^a-z0-9]+"), "-")
-        .trim('-')
-    return if (slug.isBlank()) {
-        "https://www.aerolopa.com/"
-    } else {
-        "https://www.aerolopa.com/$slug"
-    }
-}
 
 private fun openCustomTab(context: android.content.Context, url: String) {
     runCatching {
