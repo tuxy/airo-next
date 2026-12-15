@@ -23,7 +23,19 @@ class MainActivity : ComponentActivity() {
     private val deepLinkIntents = deepLinkChannel.receiveAsFlow()
     private val notificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { }
+    ) { granted ->
+        if (granted) {
+            val container = (application as AiroApp).container
+            lifecycleScope.launch(Dispatchers.IO) {
+                runCatching {
+                    FlightNotifications.syncLiveFlights(
+                        this@MainActivity,
+                        container.repository.observeFlights().first(),
+                    )
+                }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

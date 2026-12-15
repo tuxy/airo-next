@@ -17,6 +17,7 @@ import com.tuxy.airo.MainActivity
 import com.tuxy.airo.R
 import com.tuxy.airo.core.model.Flight
 import com.tuxy.airo.core.model.FlightPhase
+import com.tuxy.airo.core.model.FlightStatus
 import com.tuxy.airo.data.prefs.Settings
 import com.tuxy.airo.domain.FlightChange
 import com.tuxy.airo.ui.text.ChangeNarrator
@@ -90,8 +91,13 @@ object FlightNotifications {
         if (!NotificationManagerCompat.from(context).canPostPromotedNotifications()) return
         flights.forEach { flight ->
             val phase = flight.phase(now)
-            if (phase == FlightPhase.EnRoute || phase == FlightPhase.Landing ||
-                phase == FlightPhase.Departed
+            val explicitAirborne = flight.status == FlightStatus.Departed ||
+                flight.status == FlightStatus.EnRoute ||
+                flight.status == FlightStatus.Approaching ||
+                flight.live != null
+            if (explicitAirborne &&
+                (phase == FlightPhase.EnRoute || phase == FlightPhase.Landing ||
+                    phase == FlightPhase.Departed)
             ) {
                 if (flight.effectiveArrival.isAfter(now) &&
                     !flight.effectiveDeparture.isAfter(now.plus(Duration.ofMinutes(15)))
@@ -223,6 +229,10 @@ object FlightNotifications {
                 .build()
             post(context, CHANGE_SUMMARY_ID, summary)
         }
+    }
+
+    fun cancelReminder(context: Context, flightId: Long) {
+        NotificationManagerCompat.from(context).cancel(REMINDER_BASE + flightId.toInt())
     }
 
     fun cancelFlight(context: Context, flightId: Long) {

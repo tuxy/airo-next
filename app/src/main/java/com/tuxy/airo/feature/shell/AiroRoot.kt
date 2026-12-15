@@ -1,7 +1,6 @@
 package com.tuxy.airo.feature.shell
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -12,6 +11,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerSnapDistance
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -121,6 +125,7 @@ fun AiroRoot(
     initialTab: Int = 0,
     deepLinkIntents: Flow<Intent> = emptyFlow(),
 ) {
+    val detailScopes: DetailScopeRegistry = viewModel()
     val settings by container.settings.settings
         .collectAsStateWithLifecycle(initialValue = Settings())
 
@@ -139,33 +144,33 @@ fun AiroRoot(
             val compact = maxWidth < 600.dp
             val expanded = maxWidth >= 840.dp
             var tab by rememberSaveable { mutableStateOf(initialTab.coerceIn(0, RootTab.entries.lastIndex)) }
+            val rootPager = rememberPagerState(
+                initialPage = tab,
+                pageCount = { RootTab.entries.size },
+            )
+            val noRootNestedScroll = remember { object : NestedScrollConnection {} }
             var pendingDeepLinkId by rememberSaveable { mutableStateOf(initialFlightId) }
             var deepLinkNonce by rememberSaveable {
                 mutableStateOf(if (initialFlightId != null) 1 else 0)
             }
             val tabStateHolder = rememberSaveableStateHolder()
             var addSignal by remember { mutableStateOf(0) }
-            val detailOwners = remember {
-                linkedMapOf<Long, ViewModelStoreOwner>()
-            }
-            DisposableEffect(Unit) {
-                onDispose {
-                    detailOwners.values.forEach { it.viewModelStore.clear() }
-                    detailOwners.clear()
-                }
-            }
-            fun detailOwnerFor(id: Long): ViewModelStoreOwner {
-                detailOwners[id]?.let { return it }
-                while (detailOwners.size >= 8) {
-                    val oldest = detailOwners.keys.firstOrNull() ?: break
-                    detailOwners.remove(oldest)?.viewModelStore?.clear()
-                }
-                return object : ViewModelStoreOwner {
-                    override val viewModelStore = ViewModelStore()
-                }.also { detailOwners[id] = it }
-            }
+            fun detailOwnerFor(id: Long): ViewModelStoreOwner = detailScopes.ownerFor(id)
+            fun detailScrollFor(id: Long): androidx.compose.foundation.ScrollState =
+                detailScopes.scrollFor(id)
+
             fun selectTab(index: Int) {
                 tab = index
+            }
+
+            LaunchedEffect(tab) {
+                if (rootPager.currentPage != tab) rootPager.animateScrollToPage(tab)
+            }
+
+            LaunchedEffect(rootPager) {
+                snapshotFlow { rootPager.settledPage }.collect { page ->
+                    if (!rootPager.isScrollInProgress && tab != page) tab = page
+                }
             }
 
             LaunchedEffect(deepLinkIntents) {
@@ -242,10 +247,17 @@ fun AiroRoot(
                         )
                     }
                     Box(Modifier.fillMaxSize()) {
-                        AnimatedContent(
-                            targetState = tab,
+                        HorizontalPager(
+                            state = rootPager,
                             modifier = Modifier.fillMaxSize(),
-                            label = "rootTab",
+                            beyondViewportPageCount = 0,
+                            pageNestedScrollConnection = noRootNestedScroll,
+                            userScrollEnabled = compact,
+                            flingBehavior = PagerDefaults.flingBehavior(
+                                state = rootPager,
+                                pagerSnapDistance = PagerSnapDistance.atMost(1),
+                                snapPositionalThreshold = 0.5f,
+                            ),
                         ) { index ->
                             tabStateHolder.SaveableStateProvider(index) {
                                 RootContent(
@@ -259,6 +271,7 @@ fun AiroRoot(
                                     isSelected = tab == index,
                                     onAddConsumed = { addSignal = 0 },
                                     detailOwnerFor = ::detailOwnerFor,
+                                    detailScrollFor = ::detailScrollFor,
                                 )
                             }
                         }
@@ -283,6 +296,7 @@ private fun RootContent(
     isSelected: Boolean,
     onAddConsumed: () -> Unit,
     detailOwnerFor: (Long) -> ViewModelStoreOwner,
+    detailScrollFor: (Long) -> androidx.compose.foundation.ScrollState,
 ) {
     when (tab) {
         RootTab.Flights -> FlightsTab(
@@ -295,6 +309,7 @@ private fun RootContent(
             isSelected = isSelected,
             onAddConsumed = onAddConsumed,
             detailOwnerFor = detailOwnerFor,
+            detailScrollFor = detailScrollFor,
         )
         RootTab.Journey -> CenteredContent { StatsTab(container) }
         RootTab.Wallet -> CenteredContent {
@@ -403,6 +418,7 @@ private fun FlightsTab(
     isSelected: Boolean = true,
     onAddConsumed: () -> Unit = {},
     detailOwnerFor: (Long) -> ViewModelStoreOwner,
+    detailScrollFor: (Long) -> androidx.compose.foundation.ScrollState,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -450,7 +466,7 @@ private fun FlightsTab(
         }
         onDeepLinkConsumed()
     }
-    val detailScrollStates = remember { mutableMapOf<Long, androidx.compose.foundation.ScrollState>() }
+
     val selectedId = navigator.currentDestination?.contentKey
     val canNavigateBack = navigator.canNavigateBack()
     var lastDetailId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -465,12 +481,12 @@ private fun FlightsTab(
 
     LaunchedEffect(Unit) {
         snapshotFlow { notice }.filterNotNull().collect { currentNotice ->
+            flightsViewModel.clearNotice()
             when (currentNotice) {
                 FlightsNotice.Refreshed -> snackbar.showSnackbar("Flights refreshed")
                 FlightsNotice.PartialFailure -> snackbar.showSnackbar("Some flights could not be updated")
                 FlightsNotice.Failed -> snackbar.showSnackbar("Could not refresh flights")
             }
-            flightsViewModel.clearNotice()
         }
     }
 
@@ -541,11 +557,7 @@ private fun FlightsTab(
                     if (currentId == null) {
                         DetailPlaceholder()
                     } else {
-                            val detailScroll = remember(currentId) {
-                                detailScrollStates.getOrPut(currentId) {
-                                    androidx.compose.foundation.ScrollState(0)
-                                }
-                            }
+                            val detailScroll = remember(currentId) { detailScrollFor(currentId) }
                             val detailsOwner = remember(currentId) { detailOwnerFor(currentId) }
                             val detailsViewModel: DetailsViewModel = viewModel(
                                 viewModelStoreOwner = detailsOwner,
@@ -571,12 +583,12 @@ private fun FlightsTab(
                                 snapshotFlow { detailNotice }
                                     .filterNotNull()
                                     .collect { currentNotice ->
+                                        detailsViewModel.clearNotice()
                                         when (currentNotice) {
                                             DetailsNotice.Refreshed -> snackbar.showSnackbar("Flight updated")
                                             DetailsNotice.NoData -> snackbar.showSnackbar("No new flight data")
                                             is DetailsNotice.Failed -> snackbar.showSnackbar("Could not refresh flight")
                                         }
-                                        detailsViewModel.clearNotice()
                                     }
                             }
 

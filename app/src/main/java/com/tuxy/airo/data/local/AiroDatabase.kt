@@ -41,6 +41,16 @@ abstract class AiroDatabase : RoomDatabase() {
                 db.execSQL(
                     "ALTER TABLE wallet_cards ADD COLUMN sortOrder INTEGER NOT NULL DEFAULT 0",
                 )
+                db.execSQL(
+                    """
+                    UPDATE wallet_cards SET sortOrder = (
+                        SELECT COUNT(*) - 1 FROM wallet_cards b
+                        WHERE b.createdAtUtc < wallet_cards.createdAtUtc
+                           OR (b.createdAtUtc = wallet_cards.createdAtUtc
+                               AND b.id < wallet_cards.id)
+                    )
+                    """.trimIndent(),
+                )
             }
         }
 

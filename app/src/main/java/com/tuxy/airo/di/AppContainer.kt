@@ -1,6 +1,7 @@
 package com.tuxy.airo.di
 
 import android.content.Context
+import com.tuxy.airo.background.FlightNotifications
 import com.tuxy.airo.background.RefreshScheduler
 import com.tuxy.airo.background.ReminderScheduler
 import com.tuxy.airo.data.backup.BackupManager
@@ -12,6 +13,7 @@ import com.tuxy.airo.data.remote.FlightApi
 import com.tuxy.airo.data.wallet.WalletRepository
 import com.tuxy.airo.data.weather.WeatherRepository
 import com.tuxy.airo.domain.FlightRepository
+import kotlinx.coroutines.flow.first
 
 /**
  * Small hand-written container. One graph, explicit lifetimes, no annotation
@@ -53,6 +55,12 @@ class AppContainer(context: Context) {
     )
 
     init {
-        repository.onFlightsChanged = { refreshScheduler.reschedule() }
+        repository.onFlightsChanged = {
+            refreshScheduler.reschedule()
+            FlightNotifications.syncLiveFlights(
+                appContext,
+                repository.observeFlights().first(),
+            )
+        }
     }
 }

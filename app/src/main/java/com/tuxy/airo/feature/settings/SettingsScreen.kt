@@ -82,6 +82,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -156,6 +157,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val activity = LocalActivity.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val snackbar = remember { SnackbarHostState() }
@@ -266,6 +268,7 @@ fun SettingsScreen(
     val latestEvent by rememberUpdatedState(event)
     LaunchedEffect(Unit) {
         snapshotFlow { latestEvent }.filterNotNull().collect { currentEvent ->
+            onDismissEvent()
             val message = when (currentEvent) {
                 is SettingsEvent.BackupExported -> "Saved · ${currentEvent.count} flights"
                 is SettingsEvent.BackupImported -> "Imported · ${currentEvent.count} flights"
@@ -279,7 +282,6 @@ fun SettingsScreen(
                     if (currentEvent.ok) "Connection works" else "Could not reach the flight service"
             }
             snackbar.showSnackbar(message)
-            onDismissEvent()
         }
     }
 
@@ -393,7 +395,16 @@ fun SettingsScreen(
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedButton(onClick = onTestConnection, enabled = !isTesting) {
+                            OutlinedButton(
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    scope.launch {
+                                        delay(120)
+                                        onTestConnection()
+                                    }
+                                },
+                                enabled = !isTesting,
+                            ) {
                                 if (isTesting) {
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(16.dp),

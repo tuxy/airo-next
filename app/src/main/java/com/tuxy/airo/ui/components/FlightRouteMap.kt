@@ -101,9 +101,21 @@ fun FlightRouteMap(
             factory = { ctx ->
                 MapLibre.getInstance(ctx)
                 val shared = SharedFlightMap
-                val view = shared.view ?: MapView(ctx).also {
-                    it.setBackgroundColor(android.graphics.Color.rgb(14, 42, 61))
-                    shared.view = it
+                val view = shared.view?.takeIf { it.context === ctx } ?: run {
+                    shared.view?.let { old ->
+                        runCatching {
+                            old.onPause()
+                            old.onStop()
+                            old.onDestroy()
+                        }
+                    }
+                    shared.view = null
+                    shared.map = null
+                    shared.styleKey = null
+                    MapView(ctx).also {
+                        it.setBackgroundColor(android.graphics.Color.rgb(14, 42, 61))
+                        shared.view = it
+                    }
                 }
                 view.isFocusable = false
                 view.isFocusableInTouchMode = false
@@ -166,7 +178,7 @@ fun FlightRouteMap(
 
     }
 
-    LaunchedEffect(styleReady, flight.lastRefreshedAt, flight.live?.reportedAt) {
+    LaunchedEffect(styleReady, flight.id, flight.lastRefreshedAt) {
         if (!styleReady) return@LaunchedEffect
         val mapLibreMap = map ?: return@LaunchedEffect
         drawRoute(mapLibreMap, currentFlight, context)
@@ -247,15 +259,6 @@ private fun drawRoute(map: MapLibreMap, flight: Flight, context: android.content
             .icon(iconFactory.fromBitmap(vectorBitmap(context, R.drawable.ic_map_origin, 28)))
             .title(flight.destination.iata),
     )
-    flight.live?.takeIf { it.hasFix }?.let { live ->
-        map.addMarker(
-            MarkerOptions()
-                .position(LatLng(live.latitude, live.longitude))
-                .icon(iconFactory.fromBitmap(vectorBitmap(context, R.drawable.ic_map_aircraft, 30)))
-                .title("Aircraft"),
-        )
-    }
-
     val bounds = LatLngBounds.fromLatLngs(points)
     map.cameraPosition = map.getCameraForLatLngBounds(
         bounds,

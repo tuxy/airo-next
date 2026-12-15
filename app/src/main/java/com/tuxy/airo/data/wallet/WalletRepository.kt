@@ -23,12 +23,6 @@ class WalletRepository(private val dao: WalletDao) {
     suspend fun count(): Int = dao.count()
 
     suspend fun move(cards: List<WalletCard>, id: Long, delta: Int) {
-        val index = cards.indexOfFirst { it.id == id }
-        val target = index + delta
-        if (index < 0 || target !in cards.indices) return
-        val a = cards[index]
-        val b = cards[target]
-        dao.updateSortOrder(a.id, b.sortOrder)
-        dao.updateSortOrder(b.id, a.sortOrder)
+        dao.moveCard(id, delta)
     }
 }

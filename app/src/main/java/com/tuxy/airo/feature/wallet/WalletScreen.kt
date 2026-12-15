@@ -318,7 +318,10 @@ private fun WalletCarousel(
 ) {
     val pagerState = rememberPagerState(pageCount = { cards.size })
     val scope = rememberCoroutineScope()
-    var focusedCardId by remember { mutableStateOf(cards.firstOrNull()?.id) }
+    var focusedCardId by rememberSaveable {
+        mutableStateOf(cards.getOrNull(pagerState.currentPage)?.id ?: cards.firstOrNull()?.id)
+    }
+    var previousCardIds by remember { mutableStateOf(cards.map { it.id }) }
     val latestCards by rememberUpdatedState(cards)
 
     LaunchedEffect(pagerState) {
@@ -328,6 +331,9 @@ private fun WalletCarousel(
     }
 
     LaunchedEffect(cards.map { it.id }) {
+        val ids = cards.map { it.id }
+        if (ids == previousCardIds) return@LaunchedEffect
+        previousCardIds = ids
         if (cards.isEmpty()) return@LaunchedEffect
         val preserved = focusedCardId?.let { id ->
             cards.indexOfFirst { it.id == id }.takeIf { it >= 0 }

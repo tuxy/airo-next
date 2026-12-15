@@ -38,14 +38,14 @@ class ReminderScheduler(
     suspend fun schedule(flight: Flight) {
         val prefs = settings.current()
         if (!prefs.alertsEnabled || flight.id == 0L) {
-            cancel(flight)
+            cancelReminder(flight)
             return
         }
 
         val departure = flight.effectiveDeparture
         val now = Instant.now()
         if (!departure.isAfter(now)) {
-            cancel(flight)
+            cancelReminder(flight)
             return
         }
 
@@ -54,7 +54,7 @@ class ReminderScheduler(
         // reminder would repeat after every refresh. The in-app "Next up" card
         // covers that case; only schedule future reminders.
         if (!trigger.isAfter(now)) {
-            cancel(flight)
+            cancelReminder(flight)
             return
         }
 
@@ -94,6 +94,13 @@ class ReminderScheduler(
         if (!scheduled) {
             scheduleFallbackWorker(flight, trigger, title, body)
         }
+    }
+
+    private fun cancelReminder(flight: Flight) {
+        if (flight.id == 0L) return
+        alarmManager?.cancel(reminderIntent(flight))
+        WorkManager.getInstance(context).cancelUniqueWork(workName(flight.id))
+        FlightNotifications.cancelReminder(context, flight.id)
     }
 
     fun cancel(flight: Flight) {
