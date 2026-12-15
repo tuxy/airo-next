@@ -138,8 +138,6 @@ object FlightNotifications {
             .setProgress(percent)
             .setProgressIndeterminate(false)
             .setStyledByProgress(true)
-            .setProgressStartIcon(IconCompat.createWithResource(context, R.drawable.ic_map_origin))
-            .setProgressEndIcon(IconCompat.createWithResource(context, R.drawable.ic_map_destination))
         val landing = java.time.format.DateTimeFormatter
             .ofPattern("HH:mm", java.util.Locale.getDefault())
             .format(flight.effectiveArrival.atZone(flight.destination.timeZone))

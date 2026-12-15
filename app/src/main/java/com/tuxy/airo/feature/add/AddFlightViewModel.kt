@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -48,6 +49,15 @@ class AddFlightViewModel(
 
     val settings: StateFlow<Settings> = settingsRepository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Settings())
+
+    val history: StateFlow<List<Flight>> = repository.observeFlights()
+        .map { flights ->
+            flights
+                .filter { it.isFlown() }
+                .sortedByDescending { it.effectiveArrival }
+                .take(8)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val recent: StateFlow<List<String>> = settingsRepository.settings
         .combine(_query) { settings, _ -> settings.recentFlights }

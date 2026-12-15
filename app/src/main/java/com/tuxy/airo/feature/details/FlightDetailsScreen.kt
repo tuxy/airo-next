@@ -393,6 +393,10 @@ private fun DetailHero(flight: Flight, settings: Settings, now: Instant) {
                     }
                     PhasePill(phase)
                 }
+                if (flight.isFriendOrFamily) {
+                    Spacer(Modifier.height(8.dp))
+                    InfoChip(text = stringResource(R.string.friend_or_family))
+                }
                 Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

@@ -44,6 +44,8 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
@@ -78,6 +80,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -88,6 +91,7 @@ import com.tuxy.airo.core.model.BarcodeFormat
 import com.tuxy.airo.core.model.BoardingPass
 import com.tuxy.airo.core.model.BoardingPassParser
 import com.tuxy.airo.core.time.AiroTime
+import com.tuxy.airo.data.prefs.Settings
 import com.tuxy.airo.data.remote.FailureKind
 import com.tuxy.airo.ui.components.AirlineMark
 import com.tuxy.airo.ui.components.SegmentedTabs
@@ -110,6 +114,7 @@ fun AddFlightDialog(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()
+    val history by viewModel.history.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val boardingPass by viewModel.boardingPass.collectAsStateWithLifecycle()
@@ -131,6 +136,7 @@ fun AddFlightDialog(
         animationSpec = tween(160),
         label = "addFlightFade",
     )
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -191,15 +197,15 @@ fun AddFlightDialog(
         }
     }
 
-    BackHandler(enabled = step == 1) { step = 0 }
-
-    Dialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
+        sheetState = sheetState,
+        shape = MaterialTheme.shapes.extraLarge,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 2.dp,
+        dragHandle = null,
     ) {
+        BackHandler(enabled = step == 1) { step = 0 }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -244,7 +250,7 @@ fun AddFlightDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                            .padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (step == 1) {
@@ -287,7 +293,7 @@ fun AddFlightDialog(
                             .weight(1f)
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 24.dp),
+                            .padding(horizontal = 16.dp),
                     ) {
                         Spacer(Modifier.height(8.dp))
                         AnimatedContent(
@@ -299,6 +305,8 @@ fun AddFlightDialog(
                                 SearchStep(
                                     query = query,
                                     recent = recent,
+                                    history = history,
+                                    settings = settings,
                                     suggestions = suggestions,
                                     focusRequester = focusRequester,
                                     onQueryChange = {
@@ -309,6 +317,7 @@ fun AddFlightDialog(
                                         viewModel.setQuery(it)
                                         step = 1
                                     },
+                                    onHistory = { flight -> onAdded(flight) },
                                     onSuggestion = {
                                         viewModel.setQuery(it)
                                     },
@@ -354,7 +363,7 @@ fun AddFlightDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 20.dp),
+                            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp),
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -447,10 +456,13 @@ fun AddFlightDialog(
 private fun SearchStep(
     query: String,
     recent: List<String>,
+    history: List<com.tuxy.airo.core.model.Flight>,
+    settings: Settings,
     suggestions: List<com.tuxy.airo.core.model.Airline>,
     focusRequester: FocusRequester,
     onQueryChange: (String) -> Unit,
     onRecent: (String) -> Unit,
+    onHistory: (com.tuxy.airo.core.model.Flight) -> Unit,
     onSuggestion: (String) -> Unit,
     onNext: () -> Unit,
     onScan: () -> Unit,
@@ -488,7 +500,7 @@ private fun SearchStep(
         Text(stringResource(R.string.scan_boarding_pass))
     }
 
-    if (recent.isNotEmpty() && query.isBlank()) {
+    if (history.isNotEmpty() && query.isBlank()) {
         Spacer(Modifier.height(18.dp))
         Text(
             text = stringResource(R.string.history).uppercase(),
@@ -496,20 +508,45 @@ private fun SearchStep(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(8.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            recent.forEach { number ->
-                InputChip(
-                    selected = false,
-                    onClick = { onRecent(number) },
-                    label = { Text(number) },
-                    leadingIcon = {
-                        Icon(
-                            Icons.Filled.History,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            history.forEach { flight ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.large)
+                        .clickable { onHistory(flight) }
+                        .padding(horizontal = 6.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    com.tuxy.airo.ui.components.AirlineMark(flight.airline, size = 34)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(flight.callSign, style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "${flight.origin.iata} to ${flight.destination.iata}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                    },
-                )
+                        if (flight.isFriendOrFamily) {
+                            com.tuxy.airo.ui.components.InfoChip(
+                                text = stringResource(R.string.friend_or_family),
+                            )
+                        }
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            AiroTime.formatDateShort(flight.departureDate),
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        Text(
+                            AiroTime.formatTime(flight.localDeparture, settings.use24Hour),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
     }

@@ -304,17 +304,6 @@ fun FlightsScreen(
             }
         }
 
-        if (showFab) ExtendedFloatingActionButton(
-            onClick = onAdd,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(20.dp),
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            text = { Text(stringResource(R.string.add_flight)) },
-        )
-
     pendingDelete?.let { targets ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
@@ -464,13 +453,16 @@ private fun FlightsPage(
                             item(key = "flight-${flight.id}") {
                                 Column {
                                     if (index > 0) {
-                                        LayoverChip(
-                                            layover = journey.layovers[index - 1],
-                                            modifier = Modifier.padding(
-                                                start = 34.dp,
-                                                top = 2.dp,
-                                            ),
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 4.dp, bottom = 4.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            LayoverChip(
+                                                layover = journey.layovers[index - 1],
+                                            )
+                                        }
                                     }
                                     FlightCard(
                                         flight = flight,
@@ -661,6 +653,11 @@ fun FlightCard(
                         tone = com.tuxy.airo.ui.components.StatusTone.Neutral,
                     )
                 }
+            }
+
+            if (flight.isFriendOrFamily) {
+                Spacer(Modifier.height(6.dp))
+                InfoChip(text = stringResource(R.string.friend_or_family))
             }
 
             Spacer(Modifier.height(12.dp))
@@ -882,6 +879,10 @@ fun NextFlightHero(
                     )
                     Spacer(Modifier.weight(1f))
                     PhasePill(phase)
+                }
+                if (flight.isFriendOrFamily) {
+                    Spacer(Modifier.height(6.dp))
+                    InfoChip(text = stringResource(R.string.friend_or_family))
                 }
                 Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {

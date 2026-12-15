@@ -272,16 +272,6 @@ fun WalletScreen(
             }
         }
 
-        if (showFab) ExtendedFloatingActionButton(
-            onClick = { addOpen = true },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(20.dp),
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            text = { Text(stringResource(R.string.wallet_add)) },
-        )
     }
 
     if (addOpen) {

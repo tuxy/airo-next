@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.FlightTakeoff
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -149,6 +151,7 @@ fun AiroRoot(
                 pageCount = { RootTab.entries.size },
             )
             val noRootNestedScroll = remember { object : NestedScrollConnection {} }
+            var flightsDetailOpen by remember { mutableStateOf(false) }
             var pendingDeepLinkId by rememberSaveable { mutableStateOf(initialFlightId) }
             var deepLinkNonce by rememberSaveable {
                 mutableStateOf(if (initialFlightId != null) 1 else 0)
@@ -272,6 +275,7 @@ fun AiroRoot(
                                     onAddConsumed = { addSignal = 0 },
                                     detailOwnerFor = ::detailOwnerFor,
                                     detailScrollFor = ::detailScrollFor,
+                                    onDetailOpenChange = { flightsDetailOpen = it },
                                 )
                             }
                         }
@@ -279,8 +283,49 @@ fun AiroRoot(
                 }
             }
 
+                RootAddFab(
+                    visible = compact && (
+                        (tab == RootTab.Flights.ordinal && !flightsDetailOpen) ||
+                            tab == RootTab.Wallet.ordinal
+                        ),
+                    label = stringResource(
+                        if (tab == RootTab.Flights.ordinal) {
+                            R.string.add_flight
+                        } else {
+                            R.string.wallet_add
+                        },
+                    ),
+                    onClick = { addSignal++ },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .padding(end = 20.dp, bottom = 96.dp),
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun RootAddFab(
+    visible: Boolean,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = modifier,
+    ) {
+        ExtendedFloatingActionButton(
+            onClick = onClick,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+            text = { Text(label) },
+        )
     }
 }
 
@@ -297,6 +342,7 @@ private fun RootContent(
     onAddConsumed: () -> Unit,
     detailOwnerFor: (Long) -> ViewModelStoreOwner,
     detailScrollFor: (Long) -> androidx.compose.foundation.ScrollState,
+    onDetailOpenChange: (Boolean) -> Unit,
 ) {
     when (tab) {
         RootTab.Flights -> FlightsTab(
@@ -310,6 +356,7 @@ private fun RootContent(
             onAddConsumed = onAddConsumed,
             detailOwnerFor = detailOwnerFor,
             detailScrollFor = detailScrollFor,
+            onDetailOpenChange = onDetailOpenChange,
         )
         RootTab.Journey -> CenteredContent { StatsTab(container) }
         RootTab.Wallet -> CenteredContent {
@@ -419,6 +466,7 @@ private fun FlightsTab(
     onAddConsumed: () -> Unit = {},
     detailOwnerFor: (Long) -> ViewModelStoreOwner,
     detailScrollFor: (Long) -> androidx.compose.foundation.ScrollState,
+    onDetailOpenChange: (Boolean) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -465,6 +513,13 @@ private fun FlightsTab(
             navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, target)
         }
         onDeepLinkConsumed()
+    }
+
+    LaunchedEffect(navigator.currentDestination, navigator.scaffoldDirective) {
+        onDetailOpenChange(navigator.currentDestination?.contentKey != null)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onDetailOpenChange(false) }
     }
 
     val selectedId = navigator.currentDestination?.contentKey

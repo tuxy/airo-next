@@ -254,6 +254,9 @@
     <string name="stats_chart_distance">Distance</string>
     <string name="stats_chart_peak">Peak %1$s</string>
     <string name="stats_domestic_vs_international">Domestic vs international</string>
+    <string name="stats_trip_highlights">Trip highlights</string>
+    <string name="stats_domestic_international_hint">Domestic / international flights</string>
+    <string name="stats_numbers">By the numbers</string>
     <string name="stats_domestic">Domestic</string>
     <string name="stats_international">International</string>
     <string name="stats_longest_flight_detail">%1$s km · %2$s</string>
